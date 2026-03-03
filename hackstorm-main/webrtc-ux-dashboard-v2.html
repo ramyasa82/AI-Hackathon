@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebRTC User Experience Dashboard</title>
+  <style>
+    :root {
+      --bg: #0c1f3f;
+      --panel: #102b53;
+      --panel-2: #0f274b;
+      --text: #eaf2fb;
+      --muted: #9fb6d4;
+      --accent: #00bceb;
+      --good: #7cc242;
+      --warn: #f8991d;
+      --bad: #f47f24;
+      --border: #2e5586;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .container {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .header h1 { font-size: 24px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .btn {
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { opacity: 0.9; }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+    .btn.ghost:hover {
+      background: rgba(0, 188, 235, 0.08);
+      border-color: rgba(0, 188, 235, 0.4);
+      color: var(--text);
+    }
+    .nav-row .btn { cursor: pointer; }
+    #fileInput { display: none; }
+    .chip {
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    #detailDashboard {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    #detailDashboard .header {
+      min-width: 0;
+    }
+    #detailDashboard .section-title {
+      word-break: break-all;
+      overflow-wrap: break-word;
+      max-width: 100%;
+    }
+    .grid {
+      display: grid;
+      gap: 10px;
+    }
+    .grid.kpi { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .metric-label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .metric-value { font-size: 22px; font-weight: 700; }
+    .metric-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .score.good { color: var(--good); }
+    .score.warn { color: var(--warn); }
+    .score.bad { color: var(--bad); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    #meetingsTableWrap td:first-child {
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #meetingsTableWrap .meeting-cell-content {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 8px 0;
+    }
+    .inline-actions { display: flex; gap: 8px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.good { color: var(--good); border-color: rgba(124,194,66,0.45); }
+    .pill.warn { color: var(--warn); border-color: rgba(248,153,29,0.45); }
+    .pill.bad { color: var(--bad); border-color: rgba(244,127,36,0.45); }
+    .detail-layout {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
+    .nav-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .trend-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      margin-top: 10px;
+    }
+    .trend-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .trend-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .trend-canvas {
+      width: 100%;
+      height: 130px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .overlay-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      margin-bottom: 2px;
+    }
+    .overlay-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      font: inherit;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .overlay-chip:hover {
+      background: rgba(0, 188, 235, 0.1);
+      border-color: rgba(0, 188, 235, 0.35);
+      color: var(--text);
+    }
+    .overlay-chip[aria-pressed="false"],
+    .overlay-chip.overlay-chip-inactive {
+      opacity: 0.45;
+    }
+    .overlay-chip.overlay-chip-detail-selected {
+      border-color: var(--accent);
+      background: rgba(0, 188, 235, 0.1);
+    }
+    .overlay-legend-detail {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .overlay-legend-detail-title { font-weight: 600; margin-bottom: 10px; color: var(--text); }
+    .overlay-legend-detail-list { max-height: 220px; overflow-y: auto; }
+    .overlay-legend-detail-row {
+      display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .overlay-legend-detail-row:last-child { border-bottom: none; }
+    .overlay-legend-detail-time { flex: 0 0 90px; font-family: ui-monospace, monospace; color: var(--muted); }
+    .overlay-legend-detail-text { flex: 1; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+    .overlay-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .overlay-tooltip {
+      position: fixed;
+      z-index: 10000;
+      max-width: 360px;
+      pointer-events: none;
+      background: rgba(12, 31, 63, 0.96);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.35;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      display: none;
+      white-space: pre-wrap;
+    }
+    .meeting-id-tooltip {
+      position: fixed;
+      z-index: 10001;
+      max-width: 480px;
+      pointer-events: auto;
+      background: rgba(12, 31, 63, 0.98);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      display: none;
+      word-break: break-all;
+      white-space: pre-wrap;
+    }
+    .meeting-id-tooltip-text {
+      user-select: text;
+      cursor: text;
+      margin-bottom: 8px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .meeting-id-tooltip .copy-url-btn { margin-top: 4px; font-size: 12px; }
+    .event-detail-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .event-detail-box .event-detail-row { margin: 4px 0; }
+    .event-detail-box .event-detail-actions { margin-top: 8px; }
+    .event-detail-box .event-detail-charts { border-top: 1px solid var(--border); padding-top: 8px; }
+    .timeline-visual { margin: 16px 0; padding: 0; list-style: none; }
+    .timeline-track { position: relative; padding-left: 0; }
+    .timeline-track::before {
+      content: ''; position: absolute; left: 92px; top: 10px; bottom: 10px; width: 2px;
+      background: linear-gradient(180deg, var(--border) 0%, var(--accent) 50%, var(--border) 100%); border-radius: 1px; opacity: 0.8;
+    }
+    .timeline-event-row { display: flex; align-items: stretch; gap: 14px; margin-bottom: 6px; min-height: 44px; }
+    .timeline-time { flex: 0 0 84px; font-size: 11px; font-family: ui-monospace, monospace; color: var(--muted); padding: 10px 0 0; line-height: 1.3; }
+    .timeline-dot-wrap { flex: 0 0 28px; display: flex; justify-content: center; align-items: flex-start; padding-top: 12px; }
+    .timeline-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--border); flex-shrink: 0; }
+    .timeline-card {
+      flex: 1; min-width: 0; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent;
+      font-size: 13px; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      background: rgba(255, 255, 255, 0.03); text-align: left;
+    }
+    .timeline-card:hover { background: rgba(255, 255, 255, 0.06); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+    .timeline-card .timeline-card-type { font-weight: 600; color: var(--text); margin-bottom: 4px; font-size: 12px; text-transform: lowercase; }
+    .timeline-card .timeline-card-type::first-letter { text-transform: uppercase; }
+    .timeline-card .timeline-card-change { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .timeline-card.selected { background: rgba(0, 188, 235, 0.1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+    .pill.webex-pill {
+      color: var(--accent);
+      border-color: rgba(0, 188, 235, 0.5);
+      margin-right: 6px;
+    }
+    .chart-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .chart-modal.open { display: flex; }
+    .chart-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(2px);
+    }
+    .chart-modal-panel {
+      position: relative;
+      width: min(95vw, 1400px);
+      height: min(90vh, 860px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1;
+    }
+    .chart-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .chart-modal-title {
+      font-size: 14px;
+      color: var(--text);
+      margin: 0;
+    }
+    .chart-modal-close {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .chart-modal-close:hover { border-color: var(--accent); color: var(--text); }
+    .trend-canvas-full {
+      width: 100%;
+      height: 100%;
+      min-height: 420px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      flex: 1;
+    }
+    .tiny { font-size: 12px; color: var(--muted); }
+    .dashboard-why {
+      background: rgba(0, 188, 235, 0.08);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dashboard-why strong { color: var(--text); }
+    .dashboard-why p { margin: 0 0 8px 0; }
+    .dashboard-why p:last-child { margin-bottom: 0; }
+    .endpoint-panel .metric-value { font-size: 16px; }
+    .endpoint-panel .metric-label { font-size: 11px; }
+    .endpoint-panel .metric-sub { font-size: 11px; }
+    .endpoint-panel h3 { font-size: 15px; margin-bottom: 8px; }
+    .endpoint-panel .card { padding: 10px; }
+  </style>
+  <script src="webrtc-log-analyzer.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>WebRTC User Experience Dashboard</h1>
+        <div class="sub">Load one or more meeting log JSON files to analyze call quality, network and WebRTC health.</div>
+      </div>
+      <div class="chip" id="loadedCount">0 files loaded</div>
+    </div>
+
+    <div class="dashboard-why">
+      <p><strong>Why this JSON?</strong> The file is a WebRTC meeting log (e.g. exported from Webex). It contains the meeting URL, session id, and a timeline of events: signaling, ICE candidates, stats, mute/unmute, and quality metrics. The dashboard reads it to show per-user and per-meeting quality and KPIs.</p>
+      <p><strong>Why Run analysis?</strong> It runs the analysis engine on your loaded log and downloads a JSON report with <em>call state changes</em>, <em>codecs</em>, <em>mute/unmute events</em>, and a <em>quality timeline</em> (RTT, packet loss, bitrate). Use it for debugging or to share a structured report with support.</p>
+    </div>
+
+    <div class="toolbar">
+      <label class="btn primary" for="fileInput">Select Meeting Log Files</label>
+      <input id="fileInput" type="file" multiple accept=".json,application/json" />
+      <button id="runAnalysisBtn" class="btn primary" type="button" title="Run WebRTC log analysis engine (call state, codecs, mute, quality timeline)">Run analysis</button>
+      <button id="clearBtn" class="btn ghost" type="button">Clear Data</button>
+      <span class="chip" id="endpointLoadedCount">0 endpoint files loaded</span>
+      <span class="tiny" id="lastUpdate">No data loaded</span>
+    </div>
+
+    <div id="mainDashboard">
+      <div class="panel">
+        <h2 class="section-title">User Dashboards</h2>
+        <div id="usersTableWrap"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Meeting Dashboards</h2>
+        <div id="meetingsTableWrap"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Calls Summary</h2>
+        <div id="summaryKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Call Quality Summary (Video / Audio)</h2>
+        <div id="qualityKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Network Metrics (Latency / Packet Loss / Jitter)</h2>
+        <div id="networkKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">WebRTC Metrics (ICE / Failures / Bandwidth)</h2>
+        <div id="webrtcKPIs" class="grid kpi"></div>
+      </div>
+    </div>
+
+    <div id="detailDashboard" style="display:none;"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var loadedLogs = [];
+      var loadedEndpointCorrelations = [];
+      var lastAggregated = null;
+
+      function fmtNumber(value, digits) {
+        if (value == null || isNaN(value)) return '—';
+        return Number(value).toFixed(digits == null ? 2 : digits);
+      }
+
+      function fmtMs(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' ms';
+      }
+
+      function fmtPct(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 2) + '%';
+      }
+
+      function fmtKbps(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' kbps';
+      }
+
+      function fmtSeconds(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' s';
+      }
+
+      function fmtDateTime(value) {
+        if (value == null) return '—';
+        var d = new Date(value);
+        return isNaN(d.getTime()) ? String(value) : d.toLocaleString();
+      }
+
+      function toTimestamp(event) {
+        if (event && event.timestampMs != null) return Number(event.timestampMs);
+        if (event && event.timestamp) {
+          var parsed = new Date(event.timestamp).getTime();
+          return isNaN(parsed) ? null : parsed;
+        }
+        return null;
+      }
+
+      function avg(values) {
+        var list = values.filter(function (v) { return v != null && !isNaN(v); });
+        if (!list.length) return null;
+        return list.reduce(function (a, b) { return a + b; }, 0) / list.length;
+      }
+
+      function percentile(values, p) {
+        var list = values.filter(function (v) { return v != null && !isNaN(v); }).sort(function (a, b) { return a - b; });
+        if (!list.length) return null;
+        var idx = Math.min(list.length - 1, Math.max(0, Math.floor((p / 100) * list.length)));
+        return list[idx];
+      }
+
+      function scoreClass(score) {
+        if (score == null || isNaN(score)) return '';
+        if (score >= 80) return 'good';
+        if (score >= 60) return 'warn';
+        return 'bad';
+      }
+
+      function benchmarkClassLowerBetter(value, goodMax, badMin) {
+        if (value == null || isNaN(value)) return '';
+        if (value <= goodMax) return 'good';
+        if (value >= badMin) return 'bad';
+        return '';
+      }
+
+      function benchmarkClassHigherBetter(value, goodMin, badMax) {
+        if (value == null || isNaN(value)) return '';
+        if (value >= goodMin) return 'good';
+        if (value <= badMax) return 'bad';
+        return '';
+      }
+
+      function benchmarkSubText(prefix, cls) {
+        if (!cls) return prefix;
+        return prefix + ' • ' + (cls === 'good' ? 'Good' : 'Bad');
+      }
+
+      function createCard(label, value, sub, className) {
+        var div = document.createElement('div');
+        div.className = 'card';
+
+        var l = document.createElement('div');
+        l.className = 'metric-label';
+        l.textContent = label;
+
+        var v = document.createElement('div');
+        v.className = 'metric-value' + (className ? ' ' + className : '');
+        v.textContent = value;
+
+        var s = document.createElement('div');
+        s.className = 'metric-sub';
+        s.textContent = sub || '';
+
+        div.appendChild(l);
+        div.appendChild(v);
+        div.appendChild(s);
+        return div;
+      }
+
+      function drawTrendChart(canvas, points, color, valueFormatter, overlayMarkers) {
+        if (!canvas) return;
+        var dpr = window.devicePixelRatio || 1;
+        var width = Math.max(300, canvas.clientWidth || 300);
+        var height = Math.max(130, canvas.clientHeight || 130);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+
+        var ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        if (!points || !points.length) {
+          ctx.fillStyle = '#9fb6d4';
+          ctx.font = '12px Inter, system-ui, sans-serif';
+          ctx.fillText('No trend data', 10, 22);
+          return;
+        }
+
+        var sorted = points.slice().sort(function (a, b) { return a.t - b.t; });
+        var values = sorted.map(function (p) { return p.v; }).filter(function (v) { return v != null && !isNaN(v); });
+        if (!values.length) {
+          ctx.fillStyle = '#9fb6d4';
+          ctx.font = '12px Inter, system-ui, sans-serif';
+          ctx.fillText('No trend data', 10, 22);
+          return;
+        }
+
+        var minT = sorted[0].t;
+        var maxT = sorted[sorted.length - 1].t;
+        if (minT === maxT) maxT = minT + 1;
+
+        var minV = Math.min.apply(null, values);
+        var maxV = Math.max.apply(null, values);
+        if (minV === maxV) maxV = minV + 1;
+
+        var pad = { top: 10, right: 10, bottom: 24, left: 44 };
+        var plotW = width - pad.left - pad.right;
+        var plotH = height - pad.top - pad.bottom;
+
+        ctx.strokeStyle = '#2e5586';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top);
+        ctx.lineTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#9fb6d4';
+        ctx.font = '10px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(valueFormatter(maxV), pad.left - 4, pad.top + 8);
+        ctx.fillText(valueFormatter(minV), pad.left - 4, pad.top + plotH);
+
+        ctx.strokeStyle = color || '#00bceb';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        var started = false;
+        sorted.forEach(function (p) {
+          if (p.v == null || isNaN(p.v)) return;
+          var x = pad.left + ((p.t - minT) / (maxT - minT)) * plotW;
+          var y = pad.top + (1 - ((p.v - minV) / (maxV - minV))) * plotH;
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+        var overlayHits = [];
+        if (overlayMarkers && overlayMarkers.length) {
+          overlayMarkers.forEach(function (m) {
+            if (m.t < minT || m.t > maxT) return;
+            var x = pad.left + ((m.t - minT) / (maxT - minT)) * plotW;
+            ctx.strokeStyle = m.color || 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, pad.top);
+            ctx.lineTo(x, pad.top + plotH);
+            ctx.stroke();
+            ctx.fillStyle = m.color || '#9fb6d4';
+            ctx.beginPath();
+            ctx.arc(x, pad.top + 3, 2, 0, Math.PI * 2);
+            ctx.fill();
+            overlayHits.push({ x: x, y: pad.top + 3, r: 6, marker: m });
+          });
+        }
+        canvas._overlayHits = overlayHits;
+
+        var firstTime = new Date(minT).toLocaleTimeString();
+        var lastTime = new Date(maxT).toLocaleTimeString();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#9fb6d4';
+        ctx.fillText(firstTime, pad.left, height - 8);
+        ctx.textAlign = 'right';
+        ctx.fillText(lastTime, width - pad.right, height - 8);
+
+        canvas._chartPlot = { minT: minT, maxT: maxT, minV: minV, maxV: maxV, pad: pad, plotW: plotW, plotH: plotH, sorted: sorted };
+      }
+
+      function ensureOverlayTooltip() {
+        var el = document.getElementById('trendOverlayTooltip');
+        if (el) return el;
+        el = document.createElement('div');
+        el.id = 'trendOverlayTooltip';
+        el.className = 'overlay-tooltip';
+        document.body.appendChild(el);
+        return el;
+      }
+
+      function hideOverlayTooltip() {
+        var el = document.getElementById('trendOverlayTooltip');
+        if (!el) return;
+        el.style.display = 'none';
+      }
+
+      function showOverlayTooltip(text, clientX, clientY) {
+        var el = ensureOverlayTooltip();
+        el.textContent = text;
+        el.style.display = 'block';
+        var pad = 12;
+        var maxX = window.innerWidth - el.offsetWidth - pad;
+        var maxY = window.innerHeight - el.offsetHeight - pad;
+        var left = Math.min(maxX, clientX + 14);
+        var top = Math.min(maxY, clientY + 14);
+        el.style.left = Math.max(pad, left) + 'px';
+        el.style.top = Math.max(pad, top) + 'px';
+      }
+
+      function nearestOverlayHit(canvas, localX, localY) {
+        var hits = canvas && canvas._overlayHits ? canvas._overlayHits : [];
+        var best = null;
+        var bestD2 = Infinity;
+        hits.forEach(function (h) {
+          var dx = localX - h.x;
+          var dy = localY - h.y;
+          var d2 = dx * dx + dy * dy;
+          var nearLine = Math.abs(dx) <= 3;
+          if (d2 <= (h.r * h.r) || nearLine) {
+            if (d2 < bestD2) {
+              best = h;
+              bestD2 = d2;
+            }
+          }
+        });
+        return best;
+      }
+
+      function bindTrendOverlayInteractions(canvas, options) {
+        if (!canvas || canvas._overlayInteractionsBound) return;
+        options = options || {};
+        canvas._overlayInteractionsBound = true;
+        canvas._overlayPinned = null;
+        canvas.style.cursor = options.canExpand ? 'zoom-in' : 'default';
+
+        canvas.addEventListener('mousemove', function (e) {
+          if (canvas._overlayPinned) return;
+          var rect = canvas.getBoundingClientRect();
+          var x = e.clientX - rect.left;
+          var y = e.clientY - rect.top;
+          var hit = nearestOverlayHit(canvas, x, y);
+          if (hit) {
+            canvas.style.cursor = 'pointer';
+            showOverlayTooltip(hit.marker.text || hit.marker.label || 'Event', e.clientX, e.clientY);
+          } else {
+            var plot = canvas._chartPlot;
+            var meta = canvas._chartMeta;
+            var valueText = null;
+            if (plot && meta && meta.points && meta.points.length && meta.valueFormatter) {
+              if (x >= plot.pad.left && x <= plot.pad.left + plot.plotW) {
+                var t = plot.minT + ((x - plot.pad.left) / plot.plotW) * (plot.maxT - plot.minT);
+                var sorted = plot.sorted;
+                var nearest = sorted[0];
+                var bestD = Math.abs(sorted[0].t - t);
+                for (var i = 1; i < sorted.length; i++) {
+                  var d = Math.abs(sorted[i].t - t);
+                  if (d < bestD && sorted[i].v != null && !isNaN(sorted[i].v)) {
+                    bestD = d;
+                    nearest = sorted[i];
+                  }
+                }
+                if (nearest && nearest.v != null && !isNaN(nearest.v)) {
+                  var timeStr = new Date(nearest.t).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                  valueText = (meta.title ? meta.title + '\n' : '') + timeStr + ' · ' + meta.valueFormatter(nearest.v);
+                }
+              }
+            }
+            if (valueText) {
+              canvas.style.cursor = 'crosshair';
+              showOverlayTooltip(valueText, e.clientX, e.clientY);
+            } else {
+              canvas.style.cursor = options.canExpand ? 'zoom-in' : 'default';
+              hideOverlayTooltip();
+            }
+          }
+        });
+
+        canvas.addEventListener('mouseleave', function () {
+          if (!canvas._overlayPinned) {
+            canvas.style.cursor = options.canExpand ? 'zoom-in' : 'default';
+            hideOverlayTooltip();
+          }
+        });
+
+        canvas.addEventListener('click', function (e) {
+          var rect = canvas.getBoundingClientRect();
+          var x = e.clientX - rect.left;
+          var y = e.clientY - rect.top;
+          var hit = nearestOverlayHit(canvas, x, y);
+          if (hit) {
+            var isSame = canvas._overlayPinned && canvas._overlayPinned.marker === hit.marker;
+            canvas._overlayPinned = isSame ? null : hit;
+            if (canvas._overlayPinned) {
+              showOverlayTooltip(hit.marker.text || hit.marker.label || 'Event', e.clientX, e.clientY);
+              canvas.style.cursor = 'pointer';
+            } else {
+              hideOverlayTooltip();
+              canvas.style.cursor = options.canExpand ? 'zoom-in' : 'default';
+            }
+          } else if (canvas._overlayPinned) {
+            canvas._overlayPinned = null;
+            hideOverlayTooltip();
+            canvas.style.cursor = options.canExpand ? 'zoom-in' : 'default';
+          } else if (options.canExpand && typeof options.onExpand === 'function') {
+            hideOverlayTooltip();
+            options.onExpand(canvas);
+          }
+        });
+      }
+
+      function ensureChartModal() {
+        var modal = document.getElementById('trendChartModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'trendChartModal';
+        modal.className = 'chart-modal';
+        modal.innerHTML =
+          '<div class="chart-modal-backdrop"></div>' +
+          '<div class="chart-modal-panel">' +
+            '<div class="chart-modal-header">' +
+              '<h3 class="chart-modal-title" id="trendChartModalTitle">Chart</h3>' +
+              '<button type="button" class="chart-modal-close" id="trendChartModalClose">Close</button>' +
+            '</div>' +
+            '<canvas class="trend-canvas-full" id="trendChartModalCanvas"></canvas>' +
+            '<div class="tiny">Hover/click event markers for details. Press Esc to close.</div>' +
+          '</div>';
+        document.body.appendChild(modal);
+        var close = function () {
+          modal.classList.remove('open');
+          hideOverlayTooltip();
+        };
+        modal.querySelector('.chart-modal-backdrop').addEventListener('click', close);
+        modal.querySelector('#trendChartModalClose').addEventListener('click', close);
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.classList.contains('open')) close();
+        });
+        return modal;
+      }
+
+      function openChartFullscreen(meta) {
+        if (!meta || !meta.points || !meta.valueFormatter) return;
+        var modal = ensureChartModal();
+        var titleEl = modal.querySelector('#trendChartModalTitle');
+        var canvas = modal.querySelector('#trendChartModalCanvas');
+        titleEl.textContent = meta.title || 'Trend Chart';
+        modal.classList.add('open');
+        canvas._overlayInteractionsBound = false;
+        drawTrendChart(canvas, meta.points, meta.color, meta.valueFormatter, meta.overlayMarkers || []);
+        bindTrendOverlayInteractions(canvas, { canExpand: false });
+        modal._chartMeta = meta;
+        if (!modal._resizeBound) {
+          modal._resizeBound = true;
+          window.addEventListener('resize', function () {
+            if (!modal.classList.contains('open') || !modal._chartMeta) return;
+            drawTrendChart(canvas, modal._chartMeta.points, modal._chartMeta.color, modal._chartMeta.valueFormatter, modal._chartMeta.overlayMarkers || []);
+            canvas._overlayInteractionsBound = false;
+            bindTrendOverlayInteractions(canvas, { canExpand: false });
+          });
+        }
+      }
+
+      function extractLogTrendPoints(log) {
+        var events = Array.isArray(log.events) ? log.events : [];
+        var samples = [];
+
+        events.forEach(function (ev) {
+          if (ev.event !== 'stats_summary' || !ev.data || !ev.data.summary) return;
+          var t = toTimestamp(ev);
+          if (t == null) return;
+          samples.push({ t: t, summary: ev.data.summary });
+        });
+
+        samples.sort(function (a, b) { return a.t - b.t; });
+
+        var out = [];
+        var prevTotalPackets = null;
+        var prevLostPackets = null;
+
+        samples.forEach(function (sample) {
+          var s = sample.summary || {};
+          var inbound = Array.isArray(s.inbound) ? s.inbound : [];
+          var outbound = Array.isArray(s.outbound) ? s.outbound : [];
+          var pairs = Array.isArray(s.candidatePairs) ? s.candidatePairs : [];
+
+          var latencyVals = [];
+          var jitterVals = [];
+          var packetsReceived = 0;
+          var packetsSent = 0;
+          var packetsLost = 0;
+
+          inbound.forEach(function (r) {
+            if (r.roundTripTime != null) latencyVals.push(Number(r.roundTripTime) * 1000);
+            if (r.jitter != null) jitterVals.push(Number(r.jitter) * 1000);
+            if (r.packetsReceived != null) packetsReceived += Number(r.packetsReceived) || 0;
+            if (r.packetsLost != null) packetsLost += Number(r.packetsLost) || 0;
+          });
+          outbound.forEach(function (r) {
+            if (r.packetsSent != null) packetsSent += Number(r.packetsSent) || 0;
+            if (r.packetsLost != null) packetsLost += Number(r.packetsLost) || 0;
+          });
+          if (!latencyVals.length) {
+            pairs.forEach(function (p) {
+              if (p.currentRoundTripTime != null) latencyVals.push(Number(p.currentRoundTripTime) * 1000);
+            });
+          }
+
+          var latency = avg(latencyVals);
+          var jitter = avg(jitterVals);
+
+          var totalPackets = packetsReceived + packetsSent + packetsLost;
+          var lossPct = null;
+          if (prevTotalPackets != null && prevLostPackets != null) {
+            var dTotal = totalPackets - prevTotalPackets;
+            var dLost = packetsLost - prevLostPackets;
+            if (dTotal > 0 && dLost >= 0) lossPct = (dLost / dTotal) * 100;
+          }
+          prevTotalPackets = totalPackets;
+          prevLostPackets = packetsLost;
+
+          out.push({ t: sample.t, latency: latency, jitter: jitter, lossPct: lossPct });
+        });
+
+        return out;
+      }
+
+      function buildTrendSeries(items) {
+        var latency = [];
+        var jitter = [];
+        var loss = [];
+
+        items.forEach(function (item) {
+          var points = extractLogTrendPoints(item.raw);
+          points.forEach(function (p) {
+            if (p.latency != null && !isNaN(p.latency)) latency.push({ t: p.t, v: p.latency });
+            if (p.jitter != null && !isNaN(p.jitter)) jitter.push({ t: p.t, v: p.jitter });
+            if (p.lossPct != null && !isNaN(p.lossPct)) loss.push({ t: p.t, v: p.lossPct });
+          });
+        });
+
+        latency.sort(function (a, b) { return a.t - b.t; });
+        jitter.sort(function (a, b) { return a.t - b.t; });
+        loss.sort(function (a, b) { return a.t - b.t; });
+
+        return { latency: latency, jitter: jitter, loss: loss };
+      }
+
+      function buildEventOverlayData(items) {
+        var EVENT_TYPES = {
+          connection_state: { label: 'Connection state', color: '#7cc242' },
+          ice_connection_state: { label: 'ICE state', color: '#00bceb' },
+          negotiation_needed: { label: 'Negotiation', color: '#f8991d' },
+          set_local_description: { label: 'Set local SDP', color: '#63d7f3' },
+          set_remote_description: { label: 'Set remote SDP', color: '#1f95d0' },
+          track_ended: { label: 'Track ended', color: '#f47f24' },
+          error: { label: 'Error', color: '#f47f24' },
+          ice_candidate_error: { label: 'ICE error', color: '#f47f24' }
+        };
+        var raw = [];
+        items.forEach(function (item) {
+          var events = Array.isArray(item.raw && item.raw.events) ? item.raw.events : [];
+          events.forEach(function (ev) {
+            var cfg = EVENT_TYPES[ev.event];
+            if (!cfg) return;
+            var t = toTimestamp(ev);
+            if (t == null || isNaN(t)) return;
+            var when = new Date(t).toLocaleString();
+            var details = [];
+            if (ev.data && ev.data.state != null) details.push('state=' + ev.data.state);
+            if (ev.connectionId) details.push('connectionId=' + ev.connectionId);
+            if (ev.data && ev.data.kind != null) details.push('kind=' + ev.data.kind);
+            if (ev.data && ev.data.streamId != null && ev.data.streamId !== '') details.push('streamId=' + ev.data.streamId);
+            var text = when + '\n' + cfg.label + ' (' + ev.event + ')' + (details.length ? '\n' + details.join(' | ') : '');
+            raw.push({ t: t, type: ev.event, label: cfg.label, color: cfg.color, text: text });
+          });
+        });
+        raw.sort(function (a, b) { return a.t - b.t; });
+        if (!raw.length) return { markers: [], types: [] };
+
+        var minT = raw[0].t;
+        var maxT = raw[raw.length - 1].t;
+        var cap = 120;
+        var slotMs = Math.max(1, Math.floor((Math.max(1, maxT - minT)) / cap));
+        var usedSlot = {};
+        var markers = [];
+        raw.forEach(function (e) {
+          var slot = Math.floor((e.t - minT) / slotMs);
+          var key = e.type + ':' + slot;
+          if (usedSlot[key]) return;
+          usedSlot[key] = true;
+          markers.push(e);
+        });
+        var typeMap = {};
+        markers.forEach(function (m) {
+          if (!typeMap[m.type]) typeMap[m.type] = { type: m.type, label: m.label, color: m.color };
+        });
+        return { markers: markers, types: Object.keys(typeMap).map(function (k) { return typeMap[k]; }) };
+      }
+
+      function pickMeetingId(log) {
+        if (log.meetingCorrelationId) return log.meetingCorrelationId;
+        if (log.url) {
+          try {
+            var u = new URL(log.url);
+            return u.pathname && u.pathname !== '/' ? u.pathname.replace(/^\//, '') : u.hostname;
+          } catch (e) {
+            return log.url;
+          }
+        }
+        return 'unknown-meeting';
+      }
+
+      /** Prefer Webex meeting URL from events when present; otherwise use log top-level url. */
+      function pickMeetingDisplayUrl(items) {
+        if (!items || !items.length) return null;
+        var firstWebex = null;
+        for (var i = 0; i < items.length; i++) {
+          var log = items[i].raw;
+          if (!log || !Array.isArray(log.events)) continue;
+          for (var j = 0; j < log.events.length; j++) {
+            var ev = log.events[j];
+            var url = (ev && ev.url) || (ev && ev.data && ev.data.url);
+            if (url && typeof url === 'string' && url.indexOf('webex.com') !== -1) {
+              firstWebex = url;
+              break;
+            }
+          }
+          if (firstWebex) break;
+        }
+        return firstWebex || (items[0].raw && items[0].raw.url) || null;
+      }
+
+      function pickUserId(log) {
+        return log.participantName || ('session:' + (log.sessionId || 'unknown'));
+      }
+
+      function extractLocalIpsFromLog(log) {
+        var events = Array.isArray(log && log.events) ? log.events : [];
+        var ips = {};
+
+        function addIp(value) {
+          if (typeof value !== 'string') return;
+          var m = value.match(/\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})\b/g);
+          if (!m) return;
+          m.forEach(function (ip) { ips[ip] = true; });
+        }
+
+        events.forEach(function (ev) {
+          if (!ev || !ev.data) return;
+          var d = ev.data;
+          addIp(d.address);
+          addIp(d.ip);
+          addIp(d.relatedAddress);
+          addIp(d.candidate);
+          addIp(d.sdp);
+        });
+
+        return Object.keys(ips).sort();
+      }
+
+      function parseEndpointCorrelationObject(jsonObj, fileName) {
+        var correlation = jsonObj && jsonObj.correlation ? jsonObj.correlation : {};
+        var endpointAgent = correlation.endpointAgent || {};
+        var localIp = correlation.localIpFromWebRtcLog || null;
+        var localIpsFound = Array.isArray(correlation.localIpsFound) ? correlation.localIpsFound : (localIp ? [localIp] : []);
+        var metrics = Array.isArray(jsonObj && jsonObj.metrics) ? jsonObj.metrics : [];
+        return {
+          fileName: fileName,
+          generatedAt: jsonObj && jsonObj.generatedAt ? jsonObj.generatedAt : null,
+          sourceLog: jsonObj && jsonObj.sourceLog ? jsonObj.sourceLog : null,
+          participantName: correlation.participantName || null,
+          meetingStart: correlation.meetingStart || null,
+          meetingEnd: correlation.meetingEnd || null,
+          localIp: localIp,
+          localIpsFound: localIpsFound,
+          endpointAgent: {
+            aid: endpointAgent.aid || null,
+            id: endpointAgent.id || null,
+            name: endpointAgent.name || null,
+            computerName: endpointAgent.computerName || null,
+            publicIP: endpointAgent.publicIP || null,
+            locationName: endpointAgent.locationName || null
+          },
+          metrics: metrics
+        };
+      }
+
+      function readEndpointCorrelationFiles(files) {
+        return Promise.all(Array.prototype.map.call(files, function (file) {
+          return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () {
+              try {
+                var parsed = JSON.parse(reader.result);
+                resolve(parseEndpointCorrelationObject(parsed, file.name));
+              } catch (e) {
+                reject(new Error('Invalid endpoint correlation JSON in ' + file.name + ': ' + e.message));
+              }
+            };
+            reader.onerror = function () {
+              reject(new Error('Failed reading endpoint file ' + file.name));
+            };
+            reader.readAsText(file);
+          });
+        }));
+      }
+
+      function toEndpointCorrelationFileName(logFileName) {
+        if (!logFileName) return null;
+        if (logFileName.indexOf('webrtc-log-') === 0) {
+          return logFileName.replace('webrtc-log-', 'endpoint-correlation-');
+        }
+        return 'endpoint-correlation-' + logFileName;
+      }
+
+      function parseEndpointDataFileName(fileName) {
+        if (!fileName || typeof fileName !== 'string') return null;
+        var match = fileName.match(/^endpoint_data_(\d{1,3}(?:_\d{1,3}){3})_(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})\.json$/i);
+        if (!match) return null;
+        var ipToken = match[1];
+        var ip = ipToken.replace(/_/g, '.');
+        var tsIso = match[2].replace(/T(\d{2})-(\d{2})-(\d{2})$/, 'T$1:$2:$3Z');
+        var tsMs = new Date(tsIso).getTime();
+        if (isNaN(tsMs)) return null;
+        return {
+          fileName: fileName,
+          ip: ip,
+          timestampMs: tsMs
+        };
+      }
+
+      function autoLoadEndpointCorrelationsForLogs() {
+        return fetch('EndpointData/', { cache: 'no-store' })
+          .then(function (resp) {
+            if (!resp.ok) return [];
+            return resp.text();
+          })
+          .then(function (html) {
+            if (!html || typeof html !== 'string') return [];
+            var re = /href=["']([^"']+\.json)["']/gi;
+            var map = {};
+            var m;
+            while ((m = re.exec(html)) !== null) {
+              var href = m[1];
+              var fileName = href.split('/').pop();
+              if (!fileName) continue;
+              try {
+                fileName = decodeURIComponent(fileName);
+              } catch (e) {}
+              if (map[fileName]) continue;
+              var parsed = parseEndpointDataFileName(fileName);
+              if (parsed) map[fileName] = parsed;
+            }
+            return Object.keys(map).map(function (k) { return map[k]; });
+          })
+          .catch(function () {
+            return [];
+          });
+      }
+
+      function findLatestEndpointDataForIps(localIps) {
+        if (!loadedEndpointCorrelations.length || !localIps || !localIps.length) return null;
+        var ipSet = {};
+        localIps.forEach(function (ip) { if (ip) ipSet[String(ip)] = true; });
+        var candidates = loadedEndpointCorrelations.filter(function (f) { return !!ipSet[f.ip]; });
+        if (!candidates.length) return null;
+        candidates.sort(function (a, b) { return b.timestampMs - a.timestampMs; });
+        return candidates[0];
+      }
+
+      function csvValues(csv) {
+        if (typeof csv !== 'string' || !csv.trim()) return [];
+        var lines = csv.trim().split('\n');
+        if (lines.length <= 1) return [];
+        var out = [];
+        lines.slice(1).forEach(function (line) {
+          var parts = line.split(',');
+          if (parts.length < 3) return;
+          var v = parts[2];
+          if (v == null || v === '') return;
+          var n = Number(v);
+          if (!isNaN(n)) out.push(n);
+        });
+        return out;
+      }
+
+      function summarizeCorrelationMetric(metric) {
+        var vals = csvValues(metric && metric.csv);
+        if (!vals.length) return null;
+        var latest = vals[vals.length - 1];
+        var total = vals.reduce(function (a, b) { return a + b; }, 0);
+        return {
+          latest: latest,
+          avg: total / vals.length,
+          min: Math.min.apply(null, vals),
+          max: Math.max.apply(null, vals)
+        };
+      }
+
+      function parseIsoTime(value) {
+        if (!value) return null;
+        var t = new Date(value).getTime();
+        return isNaN(t) ? null : t;
+      }
+
+      function timeRangesOverlap(aStart, aEnd, bStart, bEnd) {
+        if (aStart == null || aEnd == null || bStart == null || bEnd == null) return true;
+        return aStart <= bEnd && bStart <= aEnd;
+      }
+
+      function extractLatestSsid(entry) {
+        var metricIds = [
+          'ENDPOINT_GATEWAY_WIRELESS_RSSI_BY_SSID',
+          'ENDPOINT_GATEWAY_WIRELESS_SIGNAL_QUALITY_BY_SSID',
+          'ENDPOINT_GATEWAY_WIRELESS_THROUGHPUT_BY_SSID'
+        ];
+        var ssidLatest = {};
+        metricIds.forEach(function (metricId) {
+          var metric = (entry.metrics || []).find(function (m) { return m.id === metricId; });
+          if (!metric || typeof metric.csv !== 'string') return;
+          var lines = metric.csv.trim().split('\n').filter(Boolean);
+          if (lines.length <= 1) return;
+          lines.slice(1).forEach(function (line) {
+            var parts = line.split(',');
+            if (parts.length < 5) return;
+            var t = Number(parts[0]);
+            var ssid = parts[2] || 'Unknown';
+            var v = parts[3];
+            if (!ssid || v === '') return;
+            if (!ssidLatest[ssid] || t > ssidLatest[ssid]) ssidLatest[ssid] = t;
+          });
+        });
+        var candidates = Object.keys(ssidLatest);
+        if (!candidates.length) return null;
+        candidates.sort(function (a, b) { return ssidLatest[b] - ssidLatest[a]; });
+        return candidates[0];
+      }
+
+      function findEndpointMatchesForUser(userId, items) {
+        if (!loadedEndpointCorrelations.length) return [];
+        var localIpSet = {};
+        var nameSet = {};
+        var userStart = null;
+        var userEnd = null;
+
+        items.forEach(function (it) {
+          var ips = (it.metrics && it.metrics.localIps) ? it.metrics.localIps : [];
+          ips.forEach(function (ip) { localIpSet[ip] = true; });
+          if (it.raw && it.raw.participantName) nameSet[String(it.raw.participantName).toLowerCase()] = true;
+          if (it.metrics && it.metrics.startMs != null) userStart = userStart == null ? it.metrics.startMs : Math.min(userStart, it.metrics.startMs);
+          if (it.metrics && it.metrics.endMs != null) userEnd = userEnd == null ? it.metrics.endMs : Math.max(userEnd, it.metrics.endMs);
+        });
+
+        var userIps = Object.keys(localIpSet);
+
+        return loadedEndpointCorrelations.filter(function (entry) {
+          var entryIps = [];
+          if (entry.localIp) entryIps.push(entry.localIp);
+          (entry.localIpsFound || []).forEach(function (ip) { if (entryIps.indexOf(ip) === -1) entryIps.push(ip); });
+          var hasIpIntersection = userIps.length && entryIps.length && userIps.some(function (ip) { return entryIps.indexOf(ip) !== -1; });
+
+          var entryName = entry.participantName ? String(entry.participantName).toLowerCase() : null;
+          var matchedByName = !!(entryName && nameSet[entryName]);
+
+          var entryStart = parseIsoTime(entry.meetingStart);
+          var entryEnd = parseIsoTime(entry.meetingEnd);
+          var overlaps = timeRangesOverlap(userStart, userEnd, entryStart, entryEnd);
+
+          if (userIps.length) {
+            return hasIpIntersection && overlaps;
+          }
+          return matchedByName && overlaps;
+        });
+      }
+
+      function computeLogMetrics(log) {
+        var events = Array.isArray(log.events) ? log.events : [];
+        var ts = events.map(toTimestamp).filter(function (v) { return v != null; });
+        var startMs = ts.length ? Math.min.apply(null, ts) : null;
+        var endMs = ts.length ? Math.max.apply(null, ts) : null;
+
+        var connCreated = 0;
+        var connFailed = 0;
+        var connConnected = 0;
+        var iceFailed = 0;
+        var iceLocal = 0;
+        var iceRemote = 0;
+
+        var statsSamples = [];
+
+        events.forEach(function (ev) {
+          var e = ev.event;
+          if (e === 'connection_created') connCreated += 1;
+          if (e === 'ice_candidate_local') iceLocal += 1;
+          if (e === 'ice_candidate_remote') iceRemote += 1;
+
+          if (e === 'connection_state' && ev.data && ev.data.state === 'failed') connFailed += 1;
+          if (e === 'connection_state' && ev.data && ev.data.state === 'connected') connConnected += 1;
+          if (e === 'ice_connection_state' && ev.data && ev.data.state === 'failed') iceFailed += 1;
+
+          if (e === 'stats_summary' && ev.data && ev.data.summary) {
+            statsSamples.push({
+              t: toTimestamp(ev),
+              summary: ev.data.summary,
+            });
+          }
+        });
+
+        statsSamples.sort(function (a, b) { return (a.t || 0) - (b.t || 0); });
+
+        var latency = [];
+        var jitter = [];
+        var videoFps = [];
+        var videoHeights = [];
+
+        var packetRecv = 0;
+        var packetSent = 0;
+        var packetLost = 0;
+
+        var availableOutBits = [];
+        var availableInBits = [];
+
+        var bytesInSeries = [];
+        var bytesOutSeries = [];
+
+        statsSamples.forEach(function (sample) {
+          var s = sample.summary || {};
+          var inbound = Array.isArray(s.inbound) ? s.inbound : [];
+          var outbound = Array.isArray(s.outbound) ? s.outbound : [];
+          var pairs = Array.isArray(s.candidatePairs) ? s.candidatePairs : [];
+
+          var totalInBytes = 0;
+          var totalOutBytes = 0;
+
+          inbound.forEach(function (r) {
+            if (r.bytesReceived != null) totalInBytes += Number(r.bytesReceived) || 0;
+            if (r.packetsReceived != null) packetRecv += Number(r.packetsReceived) || 0;
+            if (r.packetsLost != null) packetLost += Number(r.packetsLost) || 0;
+
+            var kind = r.kind || r.mediaType;
+            if (kind === 'video') {
+              if (r.framesPerSecond != null) videoFps.push(Number(r.framesPerSecond));
+              if (r.frameHeight != null) videoHeights.push(Number(r.frameHeight));
+            }
+
+            if (r.roundTripTime != null) latency.push(Number(r.roundTripTime) * 1000);
+            if (r.jitter != null) jitter.push(Number(r.jitter) * 1000);
+          });
+
+          outbound.forEach(function (r) {
+            if (r.bytesSent != null) totalOutBytes += Number(r.bytesSent) || 0;
+            if (r.packetsSent != null) packetSent += Number(r.packetsSent) || 0;
+            if (r.packetsLost != null) packetLost += Number(r.packetsLost) || 0;
+
+            var kind = r.kind || r.mediaType;
+            if (kind === 'video') {
+              if (r.framesPerSecond != null) videoFps.push(Number(r.framesPerSecond));
+              if (r.frameHeight != null) videoHeights.push(Number(r.frameHeight));
+            }
+          });
+
+          pairs.forEach(function (p) {
+            if (latency.length === 0 && p.currentRoundTripTime != null) latency.push(Number(p.currentRoundTripTime) * 1000);
+            if (p.availableOutgoingBitrate != null) availableOutBits.push(Number(p.availableOutgoingBitrate));
+            if (p.availableIncomingBitrate != null) availableInBits.push(Number(p.availableIncomingBitrate));
+          });
+
+          if (sample.t != null) {
+            bytesInSeries.push({ t: sample.t, v: totalInBytes });
+            bytesOutSeries.push({ t: sample.t, v: totalOutBytes });
+          }
+        });
+
+        function bandwidthFromSeries(series) {
+          var rates = [];
+          for (var i = 1; i < series.length; i += 1) {
+            var dt = (series[i].t - series[i - 1].t) / 1000;
+            var dv = series[i].v - series[i - 1].v;
+            if (dt > 0 && dv >= 0) {
+              rates.push((dv * 8) / 1000 / dt);
+            }
+          }
+          return avg(rates);
+        }
+
+        var latencyAvg = avg(latency);
+        var jitterAvg = avg(jitter);
+        var lossPct = (packetRecv + packetSent + packetLost) > 0
+          ? (packetLost / (packetRecv + packetSent + packetLost)) * 100
+          : null;
+
+        var bandwidthInKbps = bandwidthFromSeries(bytesInSeries);
+        var bandwidthOutKbps = bandwidthFromSeries(bytesOutSeries);
+
+        var avgVideoFps = avg(videoFps);
+        var avgVideoHeight = avg(videoHeights);
+
+        var videoScore = null;
+        if (avgVideoFps != null || lossPct != null || jitterAvg != null) {
+          videoScore = 100;
+          if (avgVideoFps != null) {
+            if (avgVideoFps < 8) videoScore -= 40;
+            else if (avgVideoFps < 15) videoScore -= 25;
+            else if (avgVideoFps < 24) videoScore -= 10;
+          }
+          if (lossPct != null) {
+            if (lossPct > 8) videoScore -= 35;
+            else if (lossPct > 3) videoScore -= 20;
+            else if (lossPct > 1) videoScore -= 8;
+          }
+          if (jitterAvg != null) {
+            if (jitterAvg > 80) videoScore -= 25;
+            else if (jitterAvg > 40) videoScore -= 12;
+          }
+          videoScore = Math.max(0, Math.min(100, videoScore));
+        }
+
+        var audioScore = null;
+        if (lossPct != null || jitterAvg != null || latencyAvg != null) {
+          audioScore = 100;
+          if (lossPct != null) {
+            if (lossPct > 5) audioScore -= 40;
+            else if (lossPct > 2) audioScore -= 25;
+            else if (lossPct > 1) audioScore -= 10;
+          }
+          if (jitterAvg != null) {
+            if (jitterAvg > 50) audioScore -= 25;
+            else if (jitterAvg > 25) audioScore -= 12;
+          }
+          if (latencyAvg != null) {
+            if (latencyAvg > 250) audioScore -= 25;
+            else if (latencyAvg > 150) audioScore -= 12;
+          }
+          audioScore = Math.max(0, Math.min(100, audioScore));
+        }
+
+        return {
+          startMs: startMs,
+          endMs: endMs,
+          localIps: extractLocalIpsFromLog(log),
+          durationSec: startMs != null && endMs != null ? (endMs - startMs) / 1000 : null,
+          eventCount: events.length,
+          connCreated: connCreated,
+          connFailed: connFailed,
+          connConnected: connConnected,
+          iceFailed: iceFailed,
+          iceLocal: iceLocal,
+          iceRemote: iceRemote,
+          latencyAvg: latencyAvg,
+          latencyP95: percentile(latency, 95),
+          jitterAvg: jitterAvg,
+          lossPct: lossPct,
+          avgVideoFps: avgVideoFps,
+          avgVideoHeight: avgVideoHeight,
+          bandwidthInKbps: bandwidthInKbps,
+          bandwidthOutKbps: bandwidthOutKbps,
+          availableOutAvgKbps: avg(availableOutBits) != null ? avg(availableOutBits) / 1000 : null,
+          availableInAvgKbps: avg(availableInBits) != null ? avg(availableInBits) / 1000 : null,
+          videoScore: videoScore,
+          audioScore: audioScore,
+        };
+      }
+
+      function parseLogObject(jsonObj, fileName) {
+        var events = Array.isArray(jsonObj.events) ? jsonObj.events : (Array.isArray(jsonObj) ? jsonObj : []);
+        return {
+          fileName: fileName,
+          sessionId: jsonObj.sessionId || null,
+          participantName: jsonObj.participantName || null,
+          meetingCorrelationId: jsonObj.meetingCorrelationId || null,
+          url: jsonObj.url || null,
+          exportedAt: jsonObj.exportedAt || null,
+          events: events,
+        };
+      }
+
+      function aggregate(logs) {
+        var enriched = logs.map(function (log) {
+          var metrics = computeLogMetrics(log);
+          return {
+            raw: log,
+            metrics: metrics,
+            userId: pickUserId(log),
+            meetingId: pickMeetingId(log),
+          };
+        });
+
+        var users = {};
+        var meetings = {};
+
+        enriched.forEach(function (x) {
+          if (!users[x.userId]) users[x.userId] = [];
+          users[x.userId].push(x);
+
+          if (!meetings[x.meetingId]) meetings[x.meetingId] = [];
+          meetings[x.meetingId].push(x);
+        });
+
+        return {
+          logs: enriched,
+          users: users,
+          meetings: meetings,
+        };
+      }
+
+      function flattenMetrics(items) {
+        var metrics = items.map(function (i) { return i.metrics; });
+
+        function sum(fn) {
+          return metrics.reduce(function (acc, m) { return acc + (fn(m) || 0); }, 0);
+        }
+
+        function avgField(name) {
+          return avg(metrics.map(function (m) { return m[name]; }));
+        }
+
+        return {
+          calls: items.length,
+          totalEvents: sum(function (m) { return m.eventCount; }),
+          totalDurationSec: sum(function (m) { return m.durationSec; }),
+          connCreated: sum(function (m) { return m.connCreated; }),
+          connFailed: sum(function (m) { return m.connFailed; }),
+          connConnected: sum(function (m) { return m.connConnected; }),
+          iceFailed: sum(function (m) { return m.iceFailed; }),
+          iceLocal: sum(function (m) { return m.iceLocal; }),
+          iceRemote: sum(function (m) { return m.iceRemote; }),
+          latencyAvg: avgField('latencyAvg'),
+          latencyP95: avgField('latencyP95'),
+          jitterAvg: avgField('jitterAvg'),
+          lossPct: avgField('lossPct'),
+          videoScore: avgField('videoScore'),
+          audioScore: avgField('audioScore'),
+          avgVideoFps: avgField('avgVideoFps'),
+          avgVideoHeight: avgField('avgVideoHeight'),
+          bandwidthInKbps: avgField('bandwidthInKbps'),
+          bandwidthOutKbps: avgField('bandwidthOutKbps'),
+          availableInAvgKbps: avgField('availableInAvgKbps'),
+          availableOutAvgKbps: avgField('availableOutAvgKbps'),
+        };
+      }
+
+      function renderMain(aggregated) {
+        var allSummary = flattenMetrics(aggregated.logs);
+
+        renderSummaryKPIs(allSummary, aggregated);
+        renderQualityKPIs(allSummary);
+        renderNetworkKPIs(allSummary);
+        renderWebrtcKPIs(allSummary);
+        renderUsersTable(aggregated);
+        renderMeetingsTable(aggregated);
+      }
+
+      function renderSummaryKPIs(summary, aggregated) {
+        var target = document.getElementById('summaryKPIs');
+        target.innerHTML = '';
+
+        target.appendChild(createCard('Calls (logs loaded)', String(summary.calls), 'Each loaded file is one captured call session.'));
+        target.appendChild(createCard('Unique users', String(Object.keys(aggregated.users).length), 'Participant name or session identifier.'));
+        target.appendChild(createCard('Unique meetings', String(Object.keys(aggregated.meetings).length), 'By meeting correlation ID or URL path.'));
+        target.appendChild(createCard('Total duration', fmtSeconds(summary.totalDurationSec), 'Sum of visible call durations.'));
+        target.appendChild(createCard('Total events', String(summary.totalEvents), 'All WebRTC events across selected logs.'));
+      }
+
+      function renderQualityKPIs(summary) {
+        var target = document.getElementById('qualityKPIs');
+        target.innerHTML = '';
+
+        var videoScore = summary.videoScore;
+        var audioScore = summary.audioScore;
+        var fpsClass = benchmarkClassHigherBetter(summary.avgVideoFps, 24, 15);
+
+        target.appendChild(createCard('Video quality score', videoScore == null ? '—' : fmtNumber(videoScore, 0) + '/100', 'Derived from FPS, packet loss and jitter.', 'score ' + scoreClass(videoScore)));
+        target.appendChild(createCard('Audio quality score', audioScore == null ? '—' : fmtNumber(audioScore, 0) + '/100', 'Derived from latency, packet loss and jitter.', 'score ' + scoreClass(audioScore)));
+        target.appendChild(createCard('Average video FPS', fmtNumber(summary.avgVideoFps, 1), benchmarkSubText('Benchmark: >=24 good, <=15 bad', fpsClass), fpsClass ? ('score ' + fpsClass) : ''));
+        target.appendChild(createCard('Average video height', summary.avgVideoHeight == null ? '—' : fmtNumber(summary.avgVideoHeight, 0) + ' px', 'Observed decoded/sent resolution proxy.'));
+      }
+
+      function renderNetworkKPIs(summary) {
+        var target = document.getElementById('networkKPIs');
+        target.innerHTML = '';
+        var latencyClass = benchmarkClassLowerBetter(summary.latencyAvg, 150, 300);
+        var latencyP95Class = benchmarkClassLowerBetter(summary.latencyP95, 200, 400);
+        var lossClass = benchmarkClassLowerBetter(summary.lossPct, 1, 3);
+        var jitterClass = benchmarkClassLowerBetter(summary.jitterAvg, 30, 50);
+
+        target.appendChild(createCard('Average latency (RTT)', fmtMs(summary.latencyAvg), benchmarkSubText('Benchmark: <=150ms good, >=300ms bad', latencyClass), latencyClass ? ('score ' + latencyClass) : ''));
+        target.appendChild(createCard('95th percentile latency', fmtMs(summary.latencyP95), benchmarkSubText('Benchmark: <=200ms good, >=400ms bad', latencyP95Class), latencyP95Class ? ('score ' + latencyP95Class) : ''));
+        target.appendChild(createCard('Average packet loss', fmtPct(summary.lossPct), benchmarkSubText('Benchmark: <=1% good, >=3% bad', lossClass), lossClass ? ('score ' + lossClass) : ''));
+        target.appendChild(createCard('Average jitter', fmtMs(summary.jitterAvg), benchmarkSubText('Benchmark: <=30ms good, >=50ms bad', jitterClass), jitterClass ? ('score ' + jitterClass) : ''));
+      }
+
+      function renderWebrtcKPIs(summary) {
+        var target = document.getElementById('webrtcKPIs');
+        target.innerHTML = '';
+        var connFailClass = summary.connFailed > 0 ? 'bad' : (summary.connCreated > 0 ? 'good' : '');
+        var iceFailClass = summary.iceFailed > 0 ? 'bad' : (summary.iceLocal + summary.iceRemote > 0 ? 'good' : '');
+
+        target.appendChild(createCard('Connections created', String(summary.connCreated), 'RTCPeerConnection instances observed.'));
+        target.appendChild(createCard('Connection failures', String(summary.connFailed), benchmarkSubText('Benchmark: 0 good, >0 bad', connFailClass), connFailClass ? ('score ' + connFailClass) : ''));
+        target.appendChild(createCard('ICE failures', String(summary.iceFailed), benchmarkSubText('Benchmark: 0 good, >0 bad', iceFailClass), iceFailClass ? ('score ' + iceFailClass) : ''));
+        target.appendChild(createCard('ICE candidates (local / remote)', summary.iceLocal + ' / ' + summary.iceRemote, 'Candidate gathering and remote candidates.'));
+        target.appendChild(createCard('Bandwidth (in / out)', fmtKbps(summary.bandwidthInKbps) + ' / ' + fmtKbps(summary.bandwidthOutKbps), 'Estimated from bytes deltas over time.'));
+        target.appendChild(createCard('Available bitrate (in / out)', fmtKbps(summary.availableInAvgKbps) + ' / ' + fmtKbps(summary.availableOutAvgKbps), 'From ICE candidate pair stats (if present).'));
+      }
+
+      function buildTable(headers, rows) {
+        if (!rows.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'No data available.';
+          return empty;
+        }
+
+        var table = document.createElement('table');
+        var thead = document.createElement('thead');
+        var trh = document.createElement('tr');
+        headers.forEach(function (h) {
+          var th = document.createElement('th');
+          th.textContent = h;
+          trh.appendChild(th);
+        });
+        thead.appendChild(trh);
+        table.appendChild(thead);
+
+        var tbody = document.createElement('tbody');
+        rows.forEach(function (cells) {
+          var tr = document.createElement('tr');
+          cells.forEach(function (cell) {
+            var td = document.createElement('td');
+            if (cell instanceof Node) td.appendChild(cell);
+            else td.textContent = String(cell == null ? '' : cell);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      function statusPill(score) {
+        var span = document.createElement('span');
+        var cls = scoreClass(score) || 'warn';
+        span.className = 'pill ' + cls;
+        span.textContent = score == null ? 'No score' : (cls === 'good' ? 'Good' : (cls === 'warn' ? 'Fair' : 'Poor'));
+        return span;
+      }
+
+      function renderUsersTable(aggregated) {
+        var wrap = document.getElementById('usersTableWrap');
+        wrap.innerHTML = '';
+
+        var rows = Object.keys(aggregated.users).sort().map(function (userId) {
+          var items = aggregated.users[userId];
+          var s = flattenMetrics(items);
+
+          var actions = document.createElement('div');
+          actions.className = 'inline-actions';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = 'Open dashboard';
+          btn.addEventListener('click', function () {
+            showDetailDashboard('user', userId, items);
+          });
+          actions.appendChild(btn);
+
+          return [
+            userId,
+            String(s.calls),
+            fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0),
+            fmtMs(s.latencyAvg),
+            fmtPct(s.lossPct),
+            statusPill(avg([s.videoScore, s.audioScore])),
+            actions,
+          ];
+        });
+
+        wrap.appendChild(buildTable(
+          ['User', 'Calls', 'Video / Audio score', 'Latency', 'Packet loss', 'Status', 'User Dashboard'],
+          rows
+        ));
+      }
+
+      function renderMeetingsTable(aggregated) {
+        var wrap = document.getElementById('meetingsTableWrap');
+        wrap.innerHTML = '';
+
+        var meetingIdsSorted = Object.keys(aggregated.meetings).sort();
+        var rowMeta = meetingIdsSorted.map(function (meetingId) {
+          var items = aggregated.meetings[meetingId];
+          var fullUrl = pickMeetingDisplayUrl(items) || (items[0] && items[0].raw && items[0].raw.url) || meetingId;
+          var isWebex = fullUrl.indexOf('webex.com') !== -1;
+          return { meetingId: meetingId, fullUrl: fullUrl, isWebex: isWebex };
+        });
+
+        var rows = rowMeta.map(function (meta) {
+          var meetingId = meta.meetingId;
+          var items = aggregated.meetings[meetingId];
+          var s = flattenMetrics(items);
+          var userCount = {};
+          items.forEach(function (i) { userCount[i.userId] = true; });
+
+          var actions = document.createElement('div');
+          actions.className = 'inline-actions';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = 'Open dashboard';
+          btn.addEventListener('click', function () {
+            showDetailDashboard('meeting', meetingId, items);
+          });
+          actions.appendChild(btn);
+
+          var firstCellContent;
+          if (meta.isWebex) {
+            var wrap = document.createElement('span');
+            wrap.className = 'meeting-cell-content';
+            var pill = document.createElement('span');
+            pill.className = 'pill webex-pill';
+            pill.textContent = 'Webex';
+            wrap.appendChild(pill);
+            wrap.appendChild(document.createTextNode(' ' + meetingId));
+            firstCellContent = wrap;
+          } else {
+            firstCellContent = meetingId;
+          }
+
+          return [
+            firstCellContent,
+            String(s.calls),
+            String(Object.keys(userCount).length),
+            fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0),
+            fmtMs(s.latencyAvg),
+            fmtPct(s.lossPct),
+            statusPill(avg([s.videoScore, s.audioScore])),
+            actions,
+          ];
+        });
+
+        var table = buildTable(
+          ['Meeting', 'Calls', 'Users', 'Video / Audio score', 'Latency', 'Packet loss', 'Status', 'Meeting Dashboard'],
+          rows
+        );
+        wrap.appendChild(table);
+        var tooltipEl = document.getElementById('meetingIdTooltip');
+        if (!tooltipEl) {
+          tooltipEl = document.createElement('div');
+          tooltipEl.id = 'meetingIdTooltip';
+          tooltipEl.className = 'meeting-id-tooltip';
+          document.body.appendChild(tooltipEl);
+        }
+        var hideTooltipTimer;
+        table.querySelectorAll('tbody tr').forEach(function (tr, i) {
+          var firstTd = tr.querySelector('td:first-child');
+          var meta = rowMeta[i];
+          if (!firstTd || !meta) return;
+          firstTd.dataset.copyUrl = meta.fullUrl;
+          firstTd.dataset.meetingId = meta.meetingId;
+          firstTd.dataset.isWebex = meta.isWebex ? '1' : '0';
+          firstTd.title = meta.fullUrl;
+          firstTd.addEventListener('mouseenter', function () {
+            clearTimeout(hideTooltipTimer);
+            var fullUrl = firstTd.dataset.copyUrl;
+            var isWebex = firstTd.dataset.isWebex === '1';
+            tooltipEl.innerHTML = '';
+            if (isWebex) {
+              var label = document.createElement('div');
+              label.className = 'meeting-id-tooltip-label';
+              label.textContent = 'Webex meeting';
+              label.style.cssText = 'color: var(--accent); font-weight: 600; margin-bottom: 6px;';
+              tooltipEl.appendChild(label);
+            }
+            var textDiv = document.createElement('div');
+            textDiv.className = 'meeting-id-tooltip-text';
+            textDiv.textContent = fullUrl;
+            tooltipEl.appendChild(textDiv);
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'btn primary copy-url-btn';
+            copyBtn.textContent = 'Copy URL';
+            copyBtn.addEventListener('click', function () {
+              navigator.clipboard.writeText(fullUrl).then(function () {
+                copyBtn.textContent = 'Copied!';
+                setTimeout(function () { copyBtn.textContent = 'Copy URL'; }, 1500);
+              });
+            });
+            tooltipEl.appendChild(copyBtn);
+            tooltipEl.style.display = 'block';
+            var rect = firstTd.getBoundingClientRect();
+            tooltipEl.style.left = Math.min(rect.left, window.innerWidth - 500) + 'px';
+            tooltipEl.style.top = (rect.bottom + 6) + 'px';
+          });
+          firstTd.addEventListener('mouseleave', function () {
+            hideTooltipTimer = setTimeout(function () { tooltipEl.style.display = 'none'; }, 150);
+          });
+        });
+        tooltipEl.addEventListener('mouseenter', function () { clearTimeout(hideTooltipTimer); });
+        tooltipEl.addEventListener('mouseleave', function () {
+          tooltipEl.style.display = 'none';
+        });
+      }
+
+      function showDetailDashboard(type, id, items) {
+        var detail = document.getElementById('detailDashboard');
+        var main = document.getElementById('mainDashboard');
+        var s = flattenMetrics(items);
+        var trends = buildTrendSeries(items);
+        var fmtLatency = function (v) { return fmtNumber(v, 1); };
+        var fmtJitter = function (v) { return fmtNumber(v, 1); };
+        var fmtLoss = function (v) { return fmtNumber(v, 2); };
+        var relatedUsers = {};
+        var relatedMeetings = {};
+
+        items.forEach(function (it) {
+          relatedUsers[it.userId] = true;
+          relatedMeetings[it.meetingId] = true;
+        });
+
+        main.style.display = 'none';
+        detail.style.display = 'block';
+        detail.innerHTML = '';
+
+        var panel = document.createElement('div');
+        panel.className = 'panel';
+
+        var header = document.createElement('div');
+        header.className = 'header';
+
+        var titleWrap = document.createElement('div');
+        var title = document.createElement('h2');
+        title.className = 'section-title';
+        title.textContent = (type === 'user' ? 'User Dashboard: ' : 'Meeting Dashboard: ') + id;
+        var subtitle = document.createElement('div');
+        subtitle.className = 'sub';
+        subtitle.textContent = 'User experience focused metrics for selected ' + type + '.';
+        titleWrap.appendChild(title);
+        titleWrap.appendChild(subtitle);
+
+        header.appendChild(titleWrap);
+        panel.appendChild(header);
+
+        var navRow = document.createElement('div');
+        navRow.className = 'nav-row';
+
+        var backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'btn';
+        backBtn.textContent = 'Main Dashboard';
+        backBtn.title = 'Return to main dashboard';
+        backBtn.setAttribute('aria-label', 'Return to main dashboard');
+        backBtn.addEventListener('click', function () {
+          detail.style.display = 'none';
+          main.style.display = 'block';
+        });
+        navRow.appendChild(backBtn);
+
+        if (type === 'user') {
+          Object.keys(relatedMeetings).sort().forEach(function (meetingId) {
+            var meetingBtn = document.createElement('button');
+            meetingBtn.type = 'button';
+            meetingBtn.className = 'btn ghost';
+            meetingBtn.textContent = 'Meeting: ' + meetingId;
+            meetingBtn.title = 'Open meeting dashboard for ' + meetingId;
+            meetingBtn.setAttribute('aria-label', 'Open meeting dashboard for ' + meetingId);
+            meetingBtn.addEventListener('click', function () {
+              if (!lastAggregated || !lastAggregated.meetings[meetingId]) return;
+              showDetailDashboard('meeting', meetingId, lastAggregated.meetings[meetingId]);
+            });
+            navRow.appendChild(meetingBtn);
+          });
+        } else {
+          Object.keys(relatedUsers).sort().forEach(function (userId) {
+            var userBtn = document.createElement('button');
+            userBtn.type = 'button';
+            userBtn.className = 'btn ghost';
+            userBtn.textContent = 'User: ' + userId;
+            userBtn.title = 'Open user dashboard for ' + userId;
+            userBtn.setAttribute('aria-label', 'Open user dashboard for ' + userId);
+            userBtn.addEventListener('click', function () {
+              if (!lastAggregated || !lastAggregated.users[userId]) return;
+              showDetailDashboard('user', userId, lastAggregated.users[userId]);
+            });
+            navRow.appendChild(userBtn);
+          });
+        }
+        panel.appendChild(navRow);
+
+        var kpis = document.createElement('div');
+        kpis.className = 'grid kpi';
+        kpis.appendChild(createCard('Calls', String(s.calls), 'Files grouped in this dashboard.'));
+        kpis.appendChild(createCard('Experience score', fmtNumber(avg([s.videoScore, s.audioScore]), 0) + '/100', 'Average of video and audio quality.', 'score ' + scoreClass(avg([s.videoScore, s.audioScore]))));
+        kpis.appendChild(createCard('Video / Audio score', fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0), 'Quality indicators.'));
+        kpis.appendChild(createCard('Latency / Jitter', fmtMs(s.latencyAvg) + ' / ' + fmtMs(s.jitterAvg), 'Network smoothness indicators.'));
+        kpis.appendChild(createCard('Packet loss', fmtPct(s.lossPct), 'Lower is better.'));
+        kpis.appendChild(createCard('Bandwidth in / out', fmtKbps(s.bandwidthInKbps) + ' / ' + fmtKbps(s.bandwidthOutKbps), 'Estimated media throughput.'));
+        kpis.appendChild(createCard('Connection / ICE failures', s.connFailed + ' / ' + s.iceFailed, 'Failed state counts.'));
+        panel.appendChild(kpis);
+
+        if (type === 'user') {
+          var localIps = {};
+          items.forEach(function (it) {
+            (it.metrics.localIps || []).forEach(function (ip) { localIps[ip] = true; });
+          });
+          var localIpList = Object.keys(localIps);
+          var ipsPanel = document.createElement('div');
+          ipsPanel.className = 'card';
+          var ipsTitle = document.createElement('h3');
+          ipsTitle.textContent = 'Local IPs from WebRTC Logs';
+          ipsPanel.appendChild(ipsTitle);
+          var ipsSub = document.createElement('div');
+          ipsSub.className = 'sub';
+          ipsSub.textContent = localIpList.length ? localIpList.join(', ') : 'No local private IPs found in uploaded logs.';
+          ipsPanel.appendChild(ipsSub);
+          panel.appendChild(ipsPanel);
+
+          var endpointPanel = document.createElement('div');
+          endpointPanel.className = 'card endpoint-panel';
+          var endpointTitle = document.createElement('h3');
+          endpointTitle.textContent = 'Endpoint Dashboard';
+          endpointPanel.appendChild(endpointTitle);
+
+          var endpointSub = document.createElement('div');
+          endpointSub.className = 'sub';
+          var latestEndpoint = findLatestEndpointDataForIps(localIpList);
+          endpointSub.textContent = latestEndpoint
+            ? ('Auto-selected latest endpoint JSON for local IP ' + latestEndpoint.ip + ': ' + latestEndpoint.fileName)
+            : 'No matching endpoint_data_<ip>_<timestamp>.json found in EndpointData for this user local IP.';
+          endpointPanel.appendChild(endpointSub);
+
+          var endpointBtn = document.createElement('a');
+          endpointBtn.className = 'btn primary';
+          endpointBtn.href = latestEndpoint
+            ? ('endpoint-environment-dashboard.html?file=' + encodeURIComponent('EndpointData/' + latestEndpoint.fileName))
+            : 'endpoint-environment-dashboard.html';
+          endpointBtn.target = '_blank';
+          endpointBtn.rel = 'noopener noreferrer';
+          endpointBtn.textContent = 'Open Endpoint Environment Dashboard';
+          endpointBtn.style.display = 'inline-block';
+          endpointBtn.style.marginTop = '10px';
+          endpointPanel.appendChild(endpointBtn);
+
+          panel.appendChild(endpointPanel);
+        }
+
+        var trendPanel = document.createElement('div');
+        trendPanel.className = 'card';
+        var trendTitle = document.createElement('h3');
+        trendTitle.textContent = 'Experience Trends Over Time';
+        trendPanel.appendChild(trendTitle);
+        var overlayData = buildEventOverlayData(items);
+        var trendGrid = document.createElement('div');
+        trendGrid.className = 'trend-grid';
+
+        function createTrendBlock(titleText, idSuffix) {
+          var block = document.createElement('div');
+          block.className = 'trend-card';
+          var ttl = document.createElement('div');
+          ttl.className = 'trend-title';
+          ttl.textContent = titleText;
+          var canvas = document.createElement('canvas');
+          canvas.className = 'trend-canvas';
+          canvas.id = 'trend-' + type + '-' + idSuffix + '-' + Math.random().toString(36).slice(2, 8);
+          block.appendChild(ttl);
+          block.appendChild(canvas);
+          trendGrid.appendChild(block);
+          return canvas;
+        }
+
+        var latencyCanvas = createTrendBlock('Latency (ms)', 'latency');
+        var jitterCanvas = createTrendBlock('Jitter (ms)', 'jitter');
+        var lossCanvas = createTrendBlock('Packet Loss (%)', 'loss');
+
+        var visibleByType = {};
+        if (overlayData.types.length) {
+          overlayData.types.forEach(function (t) { visibleByType[t.type] = true; });
+          function getVisibleMarkers() {
+            return overlayData.markers.filter(function (m) { return visibleByType[m.type]; });
+          }
+          function redrawTrendOverlays() {
+            var m = getVisibleMarkers();
+            drawTrendChart(latencyCanvas, trends.latency, '#00bceb', fmtLatency, m);
+            drawTrendChart(jitterCanvas, trends.jitter, '#f8991d', fmtJitter, m);
+            if (latencyCanvas._chartMeta) latencyCanvas._chartMeta.overlayMarkers = m;
+            if (jitterCanvas._chartMeta) jitterCanvas._chartMeta.overlayMarkers = m;
+          }
+          var legendWrap = document.createElement('div');
+          legendWrap.className = 'overlay-legend';
+          legendWrap.setAttribute('role', 'group');
+          legendWrap.setAttribute('aria-label', 'Toggle event types on charts');
+          var overlayLegendDetailBox = document.createElement('div');
+          overlayLegendDetailBox.className = 'overlay-legend-detail';
+          overlayLegendDetailBox.style.display = 'none';
+          overlayLegendDetailBox.setAttribute('aria-live', 'polite');
+
+          function showLegendDetailForType(eventType, typeLabel) {
+            var markersOfType = overlayData.markers.filter(function (m) { return m.type === eventType; });
+            markersOfType.sort(function (a, b) { return a.t - b.t; });
+            legendWrap.querySelectorAll('.overlay-chip').forEach(function (c) { c.classList.remove('overlay-chip-detail-selected'); });
+            var selectedChip = legendWrap.querySelector('.overlay-chip[data-event-type="' + eventType + '"]');
+            if (selectedChip) selectedChip.classList.add('overlay-chip-detail-selected');
+            overlayLegendDetailBox.innerHTML = '';
+            var title = document.createElement('div');
+            title.className = 'overlay-legend-detail-title';
+            title.textContent = typeLabel + ' (' + markersOfType.length + ' event' + (markersOfType.length !== 1 ? 's' : '') + ')';
+            overlayLegendDetailBox.appendChild(title);
+            if (!markersOfType.length) {
+              var empty = document.createElement('div');
+              empty.className = 'sub';
+              empty.textContent = 'No events of this type on the charts.';
+              overlayLegendDetailBox.appendChild(empty);
+            } else {
+              var list = document.createElement('div');
+              list.className = 'overlay-legend-detail-list';
+              markersOfType.forEach(function (m) {
+                var row = document.createElement('div');
+                row.className = 'overlay-legend-detail-row';
+                var timeEl = document.createElement('div');
+                timeEl.className = 'overlay-legend-detail-time';
+                timeEl.textContent = new Date(m.t).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                var textEl = document.createElement('div');
+                textEl.className = 'overlay-legend-detail-text';
+                textEl.textContent = m.text ? m.text.replace(/^[^\n]+\n?/, '') : m.label;
+                row.appendChild(timeEl);
+                row.appendChild(textEl);
+                list.appendChild(row);
+              });
+              overlayLegendDetailBox.appendChild(list);
+            }
+            overlayLegendDetailBox.style.display = 'block';
+          }
+
+          overlayData.types.forEach(function (t) {
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'overlay-chip';
+            chip.title = 'Toggle on charts · Click to see event list';
+            chip.setAttribute('aria-pressed', 'true');
+            chip.dataset.eventType = t.type;
+            var dot = document.createElement('span');
+            dot.className = 'overlay-dot';
+            dot.style.background = t.color;
+            chip.appendChild(dot);
+            chip.appendChild(document.createTextNode(t.label));
+            chip.addEventListener('click', function () {
+              visibleByType[t.type] = !visibleByType[t.type];
+              chip.setAttribute('aria-pressed', visibleByType[t.type] ? 'true' : 'false');
+              chip.classList.toggle('overlay-chip-inactive', !visibleByType[t.type]);
+              redrawTrendOverlays();
+              showLegendDetailForType(t.type, t.label);
+            });
+            legendWrap.appendChild(chip);
+          });
+          trendPanel.appendChild(legendWrap);
+          trendPanel.appendChild(overlayLegendDetailBox);
+        }
+
+        trendPanel.appendChild(trendGrid);
+        panel.appendChild(trendPanel);
+
+        var layout = document.createElement('div');
+        layout.className = 'detail-layout';
+
+        var qualityPanel = document.createElement('div');
+        qualityPanel.className = 'card';
+        var qualityTitle = document.createElement('h3');
+        qualityTitle.textContent = 'Quality Focus';
+        var qualityList = document.createElement('ul');
+        qualityList.innerHTML = '';
+        [
+          'Average video FPS: ' + fmtNumber(s.avgVideoFps, 1),
+          'Average video height: ' + (s.avgVideoHeight == null ? '—' : fmtNumber(s.avgVideoHeight, 0) + ' px'),
+          'Audio quality score: ' + fmtNumber(s.audioScore, 0) + '/100',
+          'Video quality score: ' + fmtNumber(s.videoScore, 0) + '/100'
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          qualityList.appendChild(li);
+        });
+        qualityPanel.appendChild(qualityTitle);
+        qualityPanel.appendChild(qualityList);
+
+        var networkPanel = document.createElement('div');
+        networkPanel.className = 'card';
+        var networkTitle = document.createElement('h3');
+        networkTitle.textContent = 'Network Focus';
+        var networkList = document.createElement('ul');
+        [
+          'Average RTT latency: ' + fmtMs(s.latencyAvg),
+          '95th percentile latency: ' + fmtMs(s.latencyP95),
+          'Average jitter: ' + fmtMs(s.jitterAvg),
+          'Average packet loss: ' + fmtPct(s.lossPct)
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          networkList.appendChild(li);
+        });
+        networkPanel.appendChild(networkTitle);
+        networkPanel.appendChild(networkList);
+
+        var webrtcPanel = document.createElement('div');
+        webrtcPanel.className = 'card';
+        var webrtcTitle = document.createElement('h3');
+        webrtcTitle.textContent = 'WebRTC Focus';
+        var webrtcList = document.createElement('ul');
+        [
+          'RTCPeerConnections created: ' + s.connCreated,
+          'Connected states observed: ' + s.connConnected,
+          'Connection failures: ' + s.connFailed,
+          'ICE failures: ' + s.iceFailed,
+          'ICE candidates local/remote: ' + s.iceLocal + ' / ' + s.iceRemote,
+          'Available bitrate in/out: ' + fmtKbps(s.availableInAvgKbps) + ' / ' + fmtKbps(s.availableOutAvgKbps)
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          webrtcList.appendChild(li);
+        });
+        webrtcPanel.appendChild(webrtcTitle);
+        webrtcPanel.appendChild(webrtcList);
+
+        layout.appendChild(qualityPanel);
+        layout.appendChild(networkPanel);
+        layout.appendChild(webrtcPanel);
+        panel.appendChild(layout);
+
+        if (type === 'meeting' && items.length > 0 && items[0].raw && typeof analyzeWebRTCLog === 'function') {
+          var raw = items[0].raw;
+          var analysis = analyzeWebRTCLog(raw);
+          var sum = analysis.sessionSummary || {};
+
+          function parseAnalysisTime(isoStr) {
+            if (!isoStr) return null;
+            var d = new Date(isoStr);
+            return isNaN(d.getTime()) ? null : d.getTime();
+          }
+
+          var analysisPanel = document.createElement('div');
+          analysisPanel.className = 'panel';
+          analysisPanel.style.marginTop = '16px';
+          var analysisTitle = document.createElement('h3');
+          analysisTitle.className = 'section-title';
+          analysisTitle.textContent = 'Log analysis report';
+          analysisPanel.appendChild(analysisTitle);
+
+          var analysisKpis = document.createElement('div');
+          analysisKpis.className = 'grid kpi';
+          analysisKpis.appendChild(createCard('Connection', sum.pcId != null ? sum.pcId : '—', 'Peer connection id'));
+          analysisKpis.appendChild(createCard('Duration', sum.totalDurationMs != null ? fmtNumber(sum.totalDurationMs / 1000, 1) + ' s' : '—', 'Call length'));
+          analysisKpis.appendChild(createCard('Final state', sum.finalState || '—', 'Connection state at end'));
+          analysisKpis.appendChild(createCard('Audio codec', sum.audioCodec || '—', 'Negotiated audio'));
+          analysisKpis.appendChild(createCard('Video codec', sum.videoCodec || '—', 'Negotiated video'));
+          analysisKpis.appendChild(createCard('Relay', sum.usedRelay === true ? 'Yes' : 'No', 'TURN relay used'));
+          analysisPanel.appendChild(analysisKpis);
+
+          if (analysis.events && analysis.events.length > 0) {
+            var primaryPcId = sum.primaryPcId || sum.pcId;
+            var eventsForStrip = primaryPcId
+              ? analysis.events.filter(function (e) { return e.pcId === primaryPcId; })
+              : analysis.events;
+            if (eventsForStrip.length > 0) {
+              var eventStrip = document.createElement('div');
+              eventStrip.className = 'card';
+              var eventStripTitle = document.createElement('h4');
+              eventStripTitle.style.marginBottom = '4px';
+              eventStripTitle.textContent = 'Event timeline';
+              eventStrip.appendChild(eventStripTitle);
+              var eventStripSub = document.createElement('p');
+              eventStripSub.className = 'sub';
+              eventStripSub.style.marginTop = '0';
+              eventStripSub.style.marginBottom = '12px';
+              eventStripSub.style.fontSize = '12px';
+              eventStripSub.textContent = 'Click a row for details and quality at that time';
+              eventStrip.appendChild(eventStripSub);
+              var eventColors = { call_state_change: '#00bceb', codec_change: '#7cc242', screen_share_started: '#f8991d', audio_muted: '#9fb6d4', audio_unmuted: '#7cc242', video_off: '#f47f24', video_on: '#7cc242' };
+              var eventDetailBox = document.createElement('div');
+              eventDetailBox.className = 'event-detail-box';
+              eventDetailBox.style.display = 'none';
+              eventDetailBox.setAttribute('aria-live', 'polite');
+
+              function formatEventTime(isoStr) {
+                if (!isoStr) return '—';
+                try {
+                  var d = new Date(isoStr);
+                  return isNaN(d.getTime()) ? isoStr : d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                } catch (e) { return isoStr; }
+              }
+              function changeLabel(e) {
+                if (e.type === 'call_state_change' && (e.previousState != null || e.newState != null)) return (e.previousState || '—') + ' → ' + (e.newState || '—');
+                if (e.type === 'codec_change' && (e.previousCodec != null || e.newCodec != null)) return (e.mediaType ? e.mediaType + ' ' : '') + (e.previousCodec || '—') + ' → ' + (e.newCodec || '—');
+                if (e.type === 'screen_share_started') return 'Screen share started';
+                if (e.type === 'audio_muted') return 'Audio muted';
+                if (e.type === 'audio_unmuted') return 'Audio unmuted';
+                if (e.type === 'video_off') return 'Video off';
+                if (e.type === 'video_on') return 'Video on';
+                return '';
+              }
+              function showEventDetail(e) {
+                eventStrip.querySelectorAll('.timeline-card.selected').forEach(function (el) { el.removeAttribute('aria-pressed'); el.classList.remove('selected'); });
+                var rows = [];
+                rows.push('Time: ' + (e.timestamp || '—'));
+                rows.push('Connection: ' + (e.pcId || '—'));
+                rows.push('Event: ' + e.type);
+                if (e.previousState != null && e.newState != null) rows.push('State: ' + e.previousState + ' → ' + e.newState);
+                if (e.type === 'codec_change') {
+                  if (e.mediaType) rows.push('Media: ' + e.mediaType);
+                  rows.push('Changed: ' + (e.previousCodec || '—') + ' → ' + (e.newCodec || '—'));
+                  if (e.direction) rows.push('Direction: ' + e.direction);
+                } else if (e.audioCodec || e.videoCodec) rows.push('Codecs: ' + [e.audioCodec, e.videoCodec].filter(Boolean).join(', '));
+                eventDetailBox.innerHTML = '';
+                rows.forEach(function (r) {
+                  var row = document.createElement('div');
+                  row.className = 'event-detail-row';
+                  row.textContent = r;
+                  eventDetailBox.appendChild(row);
+                });
+                var eventT = parseAnalysisTime(e.timestamp);
+                var panel = eventStrip.parentElement;
+                var qualityPoints = panel && panel._qualityPoints;
+                var formatters = panel && panel._formatters;
+                if (eventT != null && qualityPoints && formatters) {
+                  var chartsWrap = document.createElement('div');
+                  chartsWrap.className = 'event-detail-charts';
+                  chartsWrap.style.marginTop = '10px';
+                  var chartsTitle = document.createElement('div');
+                  chartsTitle.className = 'event-detail-row';
+                  chartsTitle.style.fontWeight = '600';
+                  chartsTitle.style.marginBottom = '6px';
+                  chartsTitle.textContent = 'Quality at this time (2 min window)';
+                  chartsWrap.appendChild(chartsTitle);
+                  var metrics = [
+                    { key: 'rtt', label: 'RTT (ms)', color: '#00bceb' },
+                    { key: 'loss', label: 'Packet loss (%)', color: '#f47f24' },
+                    { key: 'brIn', label: 'Bitrate in (kbps)', color: '#7cc242' },
+                    { key: 'brOut', label: 'Bitrate out (kbps)', color: '#f8991d' }
+                  ];
+                  metrics.forEach(function (m) {
+                    var pts = qualityPoints[m.key];
+                    var fmt = formatters[m.key];
+                    if (!pts || !pts.length || !fmt) return;
+                    var block = document.createElement('div');
+                    block.style.marginBottom = '8px';
+                    var labelRow = document.createElement('div');
+                    labelRow.style.fontSize = '11px';
+                    labelRow.style.color = 'var(--muted)';
+                    labelRow.style.marginBottom = '2px';
+                    var canvas = document.createElement('canvas');
+                    canvas.width = 200;
+                    canvas.height = 36;
+                    canvas.style.width = '200px';
+                    canvas.style.height = '36px';
+                    canvas.style.display = 'block';
+                    canvas.style.borderRadius = '4px';
+                    canvas.style.background = 'rgba(0,0,0,0.15)';
+                    var valueAtTime = drawMiniSparkline(canvas, pts, eventT, m.color, fmt);
+                    labelRow.textContent = m.label + (valueAtTime != null ? ': ' + valueAtTime : '');
+                    block.appendChild(labelRow);
+                    block.appendChild(canvas);
+                    chartsWrap.appendChild(block);
+                  });
+                  eventDetailBox.appendChild(chartsWrap);
+                }
+                var actions = document.createElement('div');
+                actions.className = 'event-detail-actions';
+                actions.style.marginTop = '10px';
+                var jumpBtn = document.createElement('button');
+                jumpBtn.type = 'button';
+                jumpBtn.className = 'btn primary';
+                jumpBtn.textContent = 'Scroll to quality charts';
+                jumpBtn.addEventListener('click', function () {
+                  var el = eventStrip.parentElement && eventStrip.parentElement.querySelector('[data-trend-charts]');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+                actions.appendChild(jumpBtn);
+                eventDetailBox.appendChild(actions);
+                eventDetailBox.style.display = 'block';
+              }
+
+              var timelineTrack = document.createElement('ul');
+              timelineTrack.className = 'timeline-track timeline-visual';
+              var sortedByTime = eventsForStrip.slice().sort(function (a, b) {
+                var ta = parseAnalysisTime(a.timestamp);
+                var tb = parseAnalysisTime(b.timestamp);
+                return (ta || 0) - (tb || 0);
+              });
+              sortedByTime.forEach(function (e) {
+                var row = document.createElement('li');
+                row.className = 'timeline-event-row';
+                var timeEl = document.createElement('div');
+                timeEl.className = 'timeline-time';
+                timeEl.textContent = formatEventTime(e.timestamp);
+                var dotWrap = document.createElement('div');
+                dotWrap.className = 'timeline-dot-wrap';
+                var dot = document.createElement('div');
+                dot.className = 'timeline-dot';
+                dot.style.background = eventColors[e.type] || 'rgba(0,188,235,0.5)';
+                var card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'timeline-card';
+                card.style.borderLeftColor = eventColors[e.type] || 'var(--border)';
+                card.style.borderLeftWidth = '3px';
+                var typeEl = document.createElement('div');
+                typeEl.className = 'timeline-card-type';
+                typeEl.textContent = e.type.replace(/_/g, ' ');
+                var changeEl = document.createElement('div');
+                changeEl.className = 'timeline-card-change';
+                changeEl.textContent = changeLabel(e) || '—';
+                card.appendChild(typeEl);
+                card.appendChild(changeEl);
+                card.addEventListener('click', function () {
+                  showEventDetail(e);
+                  card.setAttribute('aria-pressed', 'true');
+                  card.classList.add('selected');
+                });
+                dotWrap.appendChild(dot);
+                row.appendChild(timeEl);
+                row.appendChild(dotWrap);
+                row.appendChild(card);
+                timelineTrack.appendChild(row);
+              });
+              eventStrip.appendChild(timelineTrack);
+              eventStrip.appendChild(eventDetailBox);
+              analysisPanel.appendChild(eventStrip);
+            }
+          }
+
+          if (analysis.qualityTimeline && analysis.qualityTimeline.length > 0) {
+            var qt = analysis.qualityTimeline;
+            var rttPoints = [], lossPoints = [], brInPoints = [], brOutPoints = [];
+            var overlayMarkers = [];
+            var primaryPcId = sum.primaryPcId || sum.pcId;
+            var keyEventTypes = { screen_share_started: true, audio_muted: true, audio_unmuted: true, video_off: true, video_on: true };
+            if (analysis.events && analysis.events.length) {
+              analysis.events.forEach(function (e) {
+                if (primaryPcId && e.pcId !== primaryPcId) return;
+                var isKey = keyEventTypes[e.type] || (e.type === 'call_state_change' && (e.newState === 'connected' || e.newState === 'failed')) || (e.type === 'codec_change');
+                if (!isKey) return;
+                var t = parseAnalysisTime(e.timestamp);
+                if (t == null) return;
+                var color = e.type === 'screen_share_started' ? '#f8991d' : (e.type === 'codec_change' ? '#7cc242' : '#9fb6d4');
+                var text = e.type;
+                if (e.previousState != null && e.newState != null) text += ' ' + e.previousState + '→' + e.newState;
+                else if (e.type === 'codec_change' && (e.previousCodec != null || e.newCodec != null)) text += ' ' + (e.mediaType || '') + ' ' + (e.previousCodec || '—') + '→' + (e.newCodec || '—');
+                overlayMarkers.push({ t: t, color: color, text: text });
+              });
+            }
+            qt.forEach(function (q) {
+              var t = parseAnalysisTime(q.timestamp);
+              if (t == null) return;
+              if (q.rtt != null && !isNaN(q.rtt)) rttPoints.push({ t: t, v: q.rtt });
+              if (q.packetLoss != null && !isNaN(q.packetLoss)) lossPoints.push({ t: t, v: q.packetLoss });
+              if (q.bitrateIn != null && !isNaN(q.bitrateIn)) brInPoints.push({ t: t, v: q.bitrateIn / 1000 });
+              if (q.bitrateOut != null && !isNaN(q.bitrateOut)) brOutPoints.push({ t: t, v: q.bitrateOut / 1000 });
+            });
+
+            var analysisTrendTitle = document.createElement('h4');
+            analysisTrendTitle.style.marginTop = '14px';
+            analysisTrendTitle.style.marginBottom = '8px';
+            analysisTrendTitle.textContent = 'Quality over time (from analysis engine)';
+            analysisPanel.appendChild(analysisTrendTitle);
+            var analysisTrendGrid = document.createElement('div');
+            analysisTrendGrid.className = 'trend-grid';
+            analysisTrendGrid.setAttribute('data-trend-charts', 'true');
+
+            function addAnalysisChart(title, points, color, formatter) {
+              var block = document.createElement('div');
+              block.className = 'trend-card';
+              var ttl = document.createElement('div');
+              ttl.className = 'trend-title';
+              ttl.textContent = title;
+              var canvas = document.createElement('canvas');
+              canvas.className = 'trend-canvas';
+              canvas.id = 'analysis-trend-' + Math.random().toString(36).slice(2, 8);
+              block.appendChild(ttl);
+              block.appendChild(canvas);
+              analysisTrendGrid.appendChild(block);
+              drawTrendChart(canvas, points, color, formatter, overlayMarkers.length ? overlayMarkers : null);
+              canvas._chartMeta = { title: title, points: points, color: color, valueFormatter: formatter, overlayMarkers: overlayMarkers };
+              bindTrendOverlayInteractions(canvas, { canExpand: true, onExpand: function (c) { openChartFullscreen(c._chartMeta); } });
+            }
+
+            var fmtRtt = function (v) { return fmtNumber(v, 1); };
+            var fmtLossPct = function (v) { return fmtNumber(v, 2); };
+            if (rttPoints.length) addAnalysisChart('RTT (ms)', rttPoints, '#00bceb', fmtRtt);
+            if (lossPoints.length) addAnalysisChart('Packet loss (%)', lossPoints, '#f47f24', fmtLossPct);
+            if (brInPoints.length) addAnalysisChart('Bitrate in (kbps)', brInPoints, '#7cc242', fmtKbps);
+            if (brOutPoints.length) addAnalysisChart('Bitrate out (kbps)', brOutPoints, '#f8991d', fmtKbps);
+
+            analysisPanel.appendChild(analysisTrendGrid);
+          }
+
+          panel.appendChild(analysisPanel);
+        } else if (type === 'meeting' && items.length > 0 && typeof analyzeWebRTCLog !== 'function') {
+          var noAnalysis = document.createElement('div');
+          noAnalysis.className = 'card';
+          noAnalysis.style.marginTop = '16px';
+          var noAnalysisP = document.createElement('p');
+          noAnalysisP.className = 'sub';
+          noAnalysisP.textContent = 'Log analysis report is available when webrtc-log-analyzer.js is loaded in the same folder.';
+          noAnalysis.appendChild(noAnalysisP);
+          panel.appendChild(noAnalysis);
+        }
+
+        var sessionsPanel = document.createElement('div');
+        sessionsPanel.className = 'card';
+        var sessionsTitle = document.createElement('h3');
+        sessionsTitle.textContent = 'Included Calls';
+        sessionsPanel.appendChild(sessionsTitle);
+
+        var rows = items.map(function (i) {
+          return [
+            i.raw.fileName || 'unknown-file',
+            i.raw.participantName || '—',
+            i.raw.meetingCorrelationId || '—',
+            i.raw.sessionId || '—',
+            fmtSeconds(i.metrics.durationSec),
+            String(i.metrics.eventCount),
+            fmtNumber(i.metrics.videoScore, 0) + ' / ' + fmtNumber(i.metrics.audioScore, 0)
+          ];
+        });
+
+        sessionsPanel.appendChild(buildTable(
+          ['File', 'Participant', 'Meeting ID', 'Session', 'Duration', 'Events', 'Video / Audio score'],
+          rows
+        ));
+
+        panel.appendChild(sessionsPanel);
+        detail.appendChild(panel);
+
+        drawTrendChart(latencyCanvas, trends.latency, '#00bceb', fmtLatency, overlayData.markers);
+        drawTrendChart(jitterCanvas, trends.jitter, '#f8991d', fmtJitter, overlayData.markers);
+        drawTrendChart(lossCanvas, trends.loss, '#f47f24', fmtLoss);
+        latencyCanvas._chartMeta = { title: 'Latency (ms)', points: trends.latency, color: '#00bceb', valueFormatter: fmtLatency, overlayMarkers: overlayData.markers };
+        jitterCanvas._chartMeta = { title: 'Jitter (ms)', points: trends.jitter, color: '#f8991d', valueFormatter: fmtJitter, overlayMarkers: overlayData.markers };
+        lossCanvas._chartMeta = { title: 'Packet Loss (%)', points: trends.loss, color: '#f47f24', valueFormatter: fmtLoss, overlayMarkers: [] };
+        bindTrendOverlayInteractions(latencyCanvas, { canExpand: true, onExpand: function (c) { openChartFullscreen(c._chartMeta); } });
+        bindTrendOverlayInteractions(jitterCanvas, { canExpand: true, onExpand: function (c) { openChartFullscreen(c._chartMeta); } });
+        bindTrendOverlayInteractions(lossCanvas, { canExpand: true, onExpand: function (c) { openChartFullscreen(c._chartMeta); } });
+      }
+
+      function readFiles(files) {
+        return Promise.all(Array.prototype.map.call(files, function (file) {
+          return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () {
+              try {
+                var parsed = JSON.parse(reader.result);
+                resolve(parseLogObject(parsed, file.name));
+              } catch (e) {
+                reject(new Error('Invalid JSON in ' + file.name + ': ' + e.message));
+              }
+            };
+            reader.onerror = function () {
+              reject(new Error('Failed reading file ' + file.name));
+            };
+            reader.readAsText(file);
+          });
+        }));
+      }
+
+      function render() {
+        var loadedCount = document.getElementById('loadedCount');
+        var endpointLoadedCount = document.getElementById('endpointLoadedCount');
+        var lastUpdate = document.getElementById('lastUpdate');
+
+        loadedCount.textContent = loadedLogs.length + ' files loaded';
+        endpointLoadedCount.textContent = loadedEndpointCorrelations.length + ' endpoint files loaded';
+
+        if (!loadedLogs.length) {
+          lastUpdate.textContent = 'No data loaded';
+          document.getElementById('summaryKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('qualityKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('networkKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('webrtcKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('usersTableWrap').innerHTML = '<div class="empty">No users yet.</div>';
+          document.getElementById('meetingsTableWrap').innerHTML = '<div class="empty">No meetings yet.</div>';
+          document.getElementById('detailDashboard').style.display = 'none';
+          document.getElementById('mainDashboard').style.display = 'block';
+          return;
+        }
+
+        lastUpdate.textContent = 'Updated: ' + new Date().toLocaleString();
+
+        var aggregated = aggregate(loadedLogs);
+        lastAggregated = aggregated;
+        renderMain(aggregated);
+      }
+
+      document.getElementById('fileInput').addEventListener('change', function () {
+        var files = this.files;
+        if (!files || !files.length) return;
+
+        readFiles(files)
+          .then(function (parsedLogs) {
+            return autoLoadEndpointCorrelationsForLogs()
+              .then(function (endpointEntries) {
+                loadedLogs = parsedLogs;
+                loadedEndpointCorrelations = endpointEntries;
+                render();
+              });
+          })
+          .catch(function (err) {
+            alert(err.message);
+          })
+          .finally(function () {
+            document.getElementById('fileInput').value = '';
+          });
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', function () {
+        loadedLogs = [];
+        loadedEndpointCorrelations = [];
+        lastAggregated = null;
+        render();
+      });
+
+      document.getElementById('runAnalysisBtn').addEventListener('click', function () {
+        if (typeof analyzeWebRTCLog !== 'function') {
+          alert('Analysis engine not loaded. Ensure webrtc-log-analyzer.js is in the same folder.');
+          return;
+        }
+        if (!lastAggregated || !lastAggregated.logs.length) {
+          alert('Load at least one meeting log file first.');
+          return;
+        }
+        var raw = lastAggregated.logs[0].raw;
+        var result = analyzeWebRTCLog(raw);
+        var blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'webrtc-analysis-' + (new Date().toISOString().replace(/[:.]/g, '-')).slice(0, 19) + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

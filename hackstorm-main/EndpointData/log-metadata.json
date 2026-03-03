@@ -1,0 +1,59 @@
+[
+  {
+    "file": "CallLogs/archive/webrtc-log-2026-03-03T13-06-08-157Z-Bart-Jan.json",
+    "fileName": "webrtc-log-2026-03-03T13-06-08-157Z-Bart-Jan.json",
+    "participantName": "Bart Jan",
+    "meetingCorrelationId": null,
+    "meetingStartIso": "2026-03-03T13:03:24.092000Z",
+    "meetingEndIso": "2026-03-03T13:05:59.362000Z",
+    "localIps": [
+      "10.238.113.143",
+      "10.44.255.117",
+      "10.44.255.70"
+    ]
+  },
+  {
+    "file": "CallLogs/archive/webrtc-log-2026-03-03T13-06-12-258Z-Jose.json",
+    "fileName": "webrtc-log-2026-03-03T13-06-12-258Z-Jose.json",
+    "participantName": "Jose",
+    "meetingCorrelationId": null,
+    "meetingStartIso": "2026-03-03T13:03:58.111000Z",
+    "meetingEndIso": "2026-03-03T13:06:04.055000Z",
+    "localIps": []
+  },
+  {
+    "file": "CallLogs/webrtc-log-2026-03-03T13-33-13-313Z-Jose.json",
+    "fileName": "webrtc-log-2026-03-03T13-33-13-313Z-Jose.json",
+    "participantName": "Jose",
+    "meetingCorrelationId": "yhq-qsxz-gwi",
+    "meetingStartIso": "2026-03-03T13:29:33.685000Z",
+    "meetingEndIso": "2026-03-03T13:33:09.083000Z",
+    "localIps": [
+      "10.209.0.108"
+    ]
+  },
+  {
+    "file": "CallLogs/webrtc-log-2026-03-03T13-33-38-514Z-Bart-Jan.json",
+    "fileName": "webrtc-log-2026-03-03T13-33-38-514Z-Bart-Jan.json",
+    "participantName": "Bart Jan",
+    "meetingCorrelationId": null,
+    "meetingStartIso": "2026-03-03T13:29:41.577000Z",
+    "meetingEndIso": "2026-03-03T13:33:32.021000Z",
+    "localIps": [
+      "10.238.113.143",
+      "10.44.255.117",
+      "10.44.255.70"
+    ]
+  },
+  {
+    "file": "CallLogs/webrtc-log-2026-03-03T13-33-44-634Z-omer-ilyas1.json",
+    "fileName": "webrtc-log-2026-03-03T13-33-44-634Z-omer-ilyas1.json",
+    "participantName": "omer ilyas1",
+    "meetingCorrelationId": null,
+    "meetingStartIso": "2026-03-03T13:29:09.835000Z",
+    "meetingEndIso": "2026-03-03T13:33:40.039000Z",
+    "localIps": [
+      "192.168.7.128"
+    ]
+  }
+]

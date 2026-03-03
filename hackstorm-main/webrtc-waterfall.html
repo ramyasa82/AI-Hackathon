@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<!--
+  WebRTC Log Waterfall Viewer v1.0.1
+  Load a JSON export from the WebRTC Logger extension.
+  - Join/Leave lane: events that imply join or leave are explicitly marked (green=join, red=leave).
+  - Click the time ruler to see all events at that moment.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="version" content="1.0.1">
+  <title>WebRTC Log Waterfall</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4d;
+      --text: #e6edf3;
+      --muted: #8b9eb0;
+      --accent: #58a6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-monospace, "SF Mono", Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .toolbar label { cursor: pointer; }
+    .toolbar input[type="file"] { display: none; }
+    .toolbar .btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .toolbar .btn:hover { background: #252f3f; }
+    .toolbar .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .view-group { display: flex; gap: 4px; }
+    .meta {
+      padding: 8px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .waterfall-wrap {
+      overflow-x: auto;
+      overflow-y: auto;
+      padding: 16px;
+      min-height: 400px;
+    }
+    .waterfall {
+      position: relative;
+      min-width: 100%;
+    }
+    .time-ruler {
+      height: 24px;
+      margin-bottom: 8px;
+      position: relative;
+      border-bottom: 1px solid var(--border);
+    }
+    .time-ruler canvas { display: block; pointer-events: none; }
+    .time-ruler-click {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .time-ruler-click:hover { background: rgba(88, 166, 255, 0.08); }
+    .lane {
+      display: flex;
+      align-items: center;
+      height: 22px;
+      margin-bottom: 2px;
+      position: relative;
+    }
+    .lane-label {
+      flex: 0 0 200px;
+      min-width: 200px;
+      padding-right: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+      line-height: 20px;
+      vertical-align: middle;
+    }
+    .lane-track {
+      flex: 1;
+      position: relative;
+      height: 20px;
+      min-width: 800px;
+      background: rgba(255,255,255,0.02);
+      border-radius: 2px;
+    }
+    .block {
+      position: absolute;
+      height: 16px;
+      top: 2px;
+      border-radius: 2px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 4px;
+    }
+    .block:hover { filter: brightness(1.2); z-index: 2; }
+    .block .block-label { padding: 0 4px; font-size: 10px; line-height: 16px; opacity: 0.9; }
+    .block.join-marker { box-shadow: 0 0 0 1px rgba(63, 185, 80, 0.9); }
+    .block.leave-marker { box-shadow: 0 0 0 1px rgba(248, 81, 73, 0.9); }
+    .block .badge { font-size: 9px; font-weight: bold; margin-left: 2px; }
+    .block.join-marker .badge { color: #3fb950; }
+    .block.leave-marker .badge { color: #f85149; }
+    .detail {
+      position: fixed;
+      right: 0;
+      top: 0;
+      width: 320px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      font-size: 11px;
+      display: none;
+    }
+    .detail.visible { display: block; }
+    .detail h3 { margin: 0 0 8px; font-size: 13px; }
+    .detail pre { margin: 0; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+    .detail .close { float: right; cursor: pointer; color: var(--muted); }
+    .empty { padding: 40px; text-align: center; color: var(--muted); }
+    .lane-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 16px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .lane-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .lane-legend .swatch { width: 10px; height: 10px; border-radius: 2px; }
+    .detail .time-heading { margin: 0 0 12px; font-size: 12px; color: var(--accent); }
+    .detail .event-item { margin-bottom: 10px; padding: 8px; background: var(--bg); border-radius: 4px; border-left: 3px solid var(--border); }
+    .detail .event-item h4 { margin: 0 0 4px; font-size: 11px; }
+    .detail .event-item pre { margin: 4px 0 0; font-size: 10px; max-height: 120px; overflow: auto; }
+    .participants-section { margin-bottom: 20px; }
+    .participants-section h2 { font-size: 12px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+    .participant-row {
+      display: flex;
+      align-items: center;
+      height: 28px;
+      margin-bottom: 4px;
+      position: relative;
+    }
+    .participant-label {
+      flex: 0 0 200px;
+      min-width: 200px;
+      padding-right: 12px;
+      font-size: 11px;
+      color: var(--text);
+      text-align: right;
+      line-height: 20px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .participant-bar-wrap {
+      position: relative;
+      height: 20px;
+      flex: 1;
+      min-width: 400px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 3px;
+    }
+    .participant-bar {
+      position: absolute;
+      top: 2px;
+      height: 16px;
+      border-radius: 2px;
+      cursor: pointer;
+      min-width: 4px;
+    }
+    .participant-bar:hover { filter: brightness(1.15); }
+    .metrics-section { margin-bottom: 24px; }
+    .metrics-section h2 { font-size: 12px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+    .metrics-hint { font-size: 11px; color: var(--muted); margin: -6px 0 10px 0; }
+    .metric-chart {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .metric-chart .metric-label {
+      flex: 0 0 200px;
+      min-width: 200px;
+      padding-right: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      line-height: 56px;
+    }
+    .metric-chart canvas {
+      flex: 1;
+      height: 56px;
+      min-width: 400px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 4px;
+    }
+    .file-list { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .file-list h3 { font-size: 11px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+    .file-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11px; }
+    .file-item input[type="checkbox"] { margin: 0; }
+    .file-item .name { flex: 1; color: var(--text); }
+    .file-item .remove { cursor: pointer; color: var(--muted); padding: 2px 6px; }
+    .file-item .remove:hover { color: #f85149; }
+    .correlation-section { padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    .correlation-section h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--text); }
+    .correlation-section ul { margin: 0; padding-left: 18px; }
+    .log-colors { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+    .ice-candidates-section { margin-bottom: 24px; }
+    .ice-candidates-section h2 { font-size: 12px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+    .ice-participant-block { margin-bottom: 16px; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 4px; border-left: 3px solid var(--border); }
+    .ice-participant-block h3 { font-size: 11px; margin: 0 0 8px; color: var(--accent); font-weight: 600; }
+    .ice-conn-block { margin-bottom: 12px; font-size: 11px; }
+    .ice-conn-block .conn-id { color: var(--muted); margin-bottom: 4px; }
+    .ice-pairs-table { width: 100%; border-collapse: collapse; font-size: 10px; color: var(--text); }
+    .ice-pairs-table th { text-align: left; padding: 4px 8px; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .ice-pairs-table td { padding: 4px 8px; border-bottom: 1px solid rgba(45,58,77,0.5); }
+    .ice-pairs-table .local-cell { font-family: ui-monospace, monospace; }
+    .ice-pairs-table .remote-cell { font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <label class="btn"><input type="file" id="file" accept=".json" multiple> Add log file(s)</label>
+    <span class="view-group" title="Summary: key events only. Middle: all events, stats sampled every 30s. All: every event.">
+      <button type="button" class="btn active" data-view="summary">Summary</button>
+      <button type="button" class="btn" data-view="middle">Middle</button>
+      <button type="button" class="btn" data-view="all">All events</button>
+    </span>
+    <span id="count"></span>
+    <span class="hint" style="color:var(--muted);font-size:10px">Max 4 logs. Click a block for details · Click ruler for events at that time.</span>
+    <span class="viewer-version" style="color:var(--muted);font-size:10px;margin-left:auto" title="Waterfall viewer version"><strong style="color:var(--accent)">All Eyes On Colab</strong> · v1.0.1</span>
+  </div>
+  <div class="file-list" id="fileList" style="display:none">
+    <h3>Loaded logs (toggle to show/hide)</h3>
+    <div id="fileListItems"></div>
+  </div>
+  <div class="correlation-section" id="correlationSection" style="display:none">
+    <h3>Correlation</h3>
+    <div id="correlationContent"></div>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="lane-legend" id="legend"></div>
+  <div class="waterfall-wrap">
+    <div id="waterfall" class="waterfall">
+      <div class="empty" id="empty">Load a WebRTC log JSON file (export from the extension) to view the waterfall.</div>
+    </div>
+  </div>
+  <div class="detail" id="detail">
+    <span class="close" id="closeDetail">&times;</span>
+    <div id="detailContent"></div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  var LANES = [
+    { id: 'join_leave', label: 'Join / Leave', eventTypes: [] },
+    { id: 'logger', label: 'Logger', eventTypes: ['logger_ready'] },
+    { id: 'connection', label: 'Connection', eventTypes: ['connection_created', 'connection_state'] },
+    { id: 'signaling', label: 'Signaling', eventTypes: ['signaling_state', 'negotiation_needed'] },
+    { id: 'sdp', label: 'SDP', eventTypes: ['set_local_description', 'set_remote_description'] },
+    { id: 'ice_local', label: 'ICE local', eventTypes: ['ice_candidate_local', 'ice_gathering_state', 'ice_gathering_complete'] },
+    { id: 'ice_remote', label: 'ICE remote', eventTypes: ['ice_candidate_remote', 'ice_connection_state'] },
+    { id: 'track', label: 'Track', eventTypes: ['track', 'track_ended', 'track_muted', 'track_unmuted'] },
+    { id: 'stats', label: 'Stats', eventTypes: ['stats', 'stats_summary'] },
+    { id: 'error', label: 'Error', eventTypes: ['ice_candidate_error', 'error', 'stats_error'] }
+  ];
+
+  var LANE_COLORS = {
+    join_leave: '#8b949e',
+    logger: '#6e7681',
+    connection: '#3fb950',
+    signaling: '#d29922',
+    sdp: '#a371f7',
+    ice_local: '#58a6ff',
+    ice_remote: '#79c0ff',
+    track: '#ff7b72',
+    stats: '#8b949e',
+    error: '#f85149'
+  };
+
+  var JOIN_COLOR = '#238636';
+  var LEAVE_COLOR = '#da3633';
+
+  function buildMetricsSeries(events, startMs, endMs) {
+    var samples = [];
+    events.forEach(function (ev) {
+      if (ev.event !== 'stats_summary' || !ev.data || !ev.data.summary) return;
+      var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+      if (t <= 0) return;
+      var s = ev.data.summary;
+      var inbound = s.inbound || [];
+      var outbound = s.outbound || [];
+      var pairs = s.candidatePairs || [];
+      var packetsIn = 0, packetsOut = 0, lostIn = 0, lostOut = 0;
+      inbound.forEach(function (r) {
+        packetsIn += r.packetsReceived || 0;
+        lostIn += r.packetsLost || 0;
+      });
+      outbound.forEach(function (r) {
+        packetsOut += r.packetsSent || 0;
+        lostOut += r.packetsLost || 0;
+      });
+      var rttMs = null;
+      if (inbound.length && inbound[0].roundTripTime != null) rttMs = inbound[0].roundTripTime * 1000;
+      if ((rttMs == null || isNaN(rttMs)) && pairs.length && pairs[0].currentRoundTripTime != null) rttMs = pairs[0].currentRoundTripTime * 1000;
+      var jitterMs = null;
+      if (inbound.length && inbound[0].jitter != null) jitterMs = inbound[0].jitter * 1000;
+      samples.push({
+        t: t,
+        packetsIn: packetsIn,
+        packetsOut: packetsOut,
+        lostIn: lostIn,
+        lostOut: lostOut,
+        rttMs: rttMs,
+        jitterMs: jitterMs
+      });
+    });
+    samples.sort(function (a, b) { return a.t - b.t; });
+    var out = { times: [], packetRateIn: [], packetRateOut: [], loss: [], latency: [], jitter: [] };
+    for (var i = 0; i < samples.length; i++) {
+      var cur = samples[i];
+      out.times.push(cur.t);
+      var rateIn = 0, rateOut = 0;
+      if (i > 0) {
+        var dt = (cur.t - samples[i - 1].t) / 1000;
+        if (dt > 0) {
+          rateIn = (cur.packetsIn - samples[i - 1].packetsIn) / dt;
+          rateOut = (cur.packetsOut - samples[i - 1].packetsOut) / dt;
+        }
+      }
+      out.packetRateIn.push(rateIn);
+      out.packetRateOut.push(rateOut);
+      var total = cur.packetsIn + cur.lostIn;
+      out.loss.push(total > 0 ? (cur.lostIn / total) * 100 : (cur.lostIn || 0));
+      out.latency.push(cur.rttMs != null && !isNaN(cur.rttMs) ? cur.rttMs : null);
+      out.jitter.push(cur.jitterMs != null && !isNaN(cur.jitterMs) ? cur.jitterMs : null);
+    }
+    return out;
+  }
+
+  function buildParticipants(events, startMs, endMs) {
+    var trackIdToKey = {};
+    var participants = {};
+    var idx = 0;
+    function keyFor(ev) {
+      var id = ev.data && ev.data.id;
+      var streamId = ev.data && ev.data.streamId;
+      if (streamId != null && streamId !== '') return 's-' + streamId;
+      if (id != null && id !== '') return 't-' + id;
+      return 'u-' + (idx++);
+    }
+    events.forEach(function (ev) {
+      var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+      if (ev.event === 'track' && ev.data) {
+        var k = keyFor(ev);
+        trackIdToKey[ev.data.id] = k;
+        if (!participants[k]) {
+          participants[k] = { key: k, joinMs: t, leaveMs: null, kinds: {}, streamId: ev.data.streamId, trackId: ev.data.id };
+        } else {
+          if (t < participants[k].joinMs) participants[k].joinMs = t;
+        }
+        if (ev.data.kind) participants[k].kinds[ev.data.kind] = true;
+      }
+      if (ev.event === 'track_ended' && ev.data) {
+        var k = trackIdToKey[ev.data.id] || ('t-' + ev.data.id);
+        if (participants[k]) {
+          participants[k].leaveMs = participants[k].leaveMs == null ? t : Math.max(participants[k].leaveMs, t);
+        }
+      }
+    });
+    var list = [];
+    for (var k in participants) {
+      var p = participants[k];
+      if (p.leaveMs == null) p.leaveMs = endMs;
+      list.push(p);
+    }
+    list.sort(function (a, b) { return a.joinMs - b.joinMs; });
+    return list;
+  }
+
+  function buildIceCandidatesByConnection(events) {
+    var byConn = {};
+    events.forEach(function (ev) {
+      var cid = ev.connectionId || 'default';
+      if (!byConn[cid]) byConn[cid] = { local: [], remote: [] };
+      var d = ev.data || {};
+      if (ev.event === 'ice_candidate_local' && (d.address != null || d.port != null)) {
+        byConn[cid].local.push({
+          address: d.address || '',
+          port: d.port != null ? d.port : '',
+          type: d.type || '',
+          protocol: d.protocol || ''
+        });
+      }
+      if (ev.event === 'ice_candidate_remote' && (d.remoteAddress != null || d.remotePort != null)) {
+        byConn[cid].remote.push({
+          remoteAddress: d.remoteAddress || '',
+          remotePort: d.remotePort != null ? d.remotePort : ''
+        });
+      }
+    });
+    return byConn;
+  }
+
+  function getJoinLeave(ev) {
+    if (ev.event === 'connection_created') return { type: 'join', label: 'Join: peer connection created' };
+    if (ev.event === 'connection_state' && ev.data && ev.data.state === 'connected') return { type: 'join', label: 'Join: connection connected' };
+    if (ev.event === 'connection_state' && ev.data && (ev.data.state === 'closed' || ev.data.state === 'failed')) return { type: 'leave', label: 'Leave: connection ' + ev.data.state };
+    if (ev.event === 'ice_connection_state' && ev.data && ev.data.state === 'connected') return { type: 'join', label: 'Join: ICE connected' };
+    if (ev.event === 'ice_connection_state' && ev.data && (ev.data.state === 'closed' || ev.data.state === 'failed')) return { type: 'leave', label: 'Leave: ICE ' + ev.data.state };
+    if (ev.event === 'track') return { type: 'join', label: 'Join: remote track (' + (ev.data && ev.data.kind ? ev.data.kind : 'media') + (ev.data && ev.data.streamId ? ' ' + ev.data.streamId : '') + ')' };
+    if (ev.event === 'track_unmuted') return { type: 'join', label: 'Join: track unmuted (' + (ev.data && ev.data.kind ? ev.data.kind : '') + ')' };
+    if (ev.event === 'track_ended') return { type: 'leave', label: 'Leave: track ended' + (ev.data && ev.data.kind ? ' (' + ev.data.kind + ')' : '') };
+    return null;
+  }
+
+  function laneForEvent(ev) {
+    if (ev.event === 'join_leave') return 'join_leave';
+    for (var i = 0; i < LANES.length; i++) {
+      if (LANES[i].id === 'join_leave') continue;
+      if (LANES[i].eventTypes.indexOf(ev.event) !== -1) return LANES[i].id;
+    }
+    return 'connection';
+  }
+
+  function isSummaryEvent(ev, index, events) {
+    if (ev.event === 'logger_ready') {
+      var sameUrl = events.slice(0, index).some(function (e) { return e.url === ev.url && e.event === 'logger_ready'; });
+      return !sameUrl;
+    }
+    if (ev.event === 'connection_created') return true;
+    if (ev.event === 'connection_state') {
+      var s = ev.data && ev.data.state;
+      return s === 'connected' || s === 'closed' || s === 'failed';
+    }
+    if (ev.event === 'negotiation_needed') return true;
+    if (ev.event === 'signaling_state' && ev.data && ev.data.state === 'stable') return true;
+    if (ev.event === 'set_local_description' || ev.event === 'set_remote_description') return true;
+    if (ev.event === 'track' || ev.event === 'track_ended' || ev.event === 'track_unmuted') return true;
+    if (ev.event === 'ice_connection_state') {
+      var st = ev.data && ev.data.state;
+      return st === 'connected' || st === 'failed' || st === 'closed';
+    }
+    if (ev.event === 'ice_gathering_complete') return true;
+    return false;
+  }
+
+  function isMiddleEvent(ev, index, events) {
+    if (ev.event === 'stats' || ev.event === 'stats_summary') {
+      var t = ev.timestampMs || 0;
+      var prev = events.slice(0, index).reverse().find(function (e) { return e.event === ev.event; });
+      if (!prev) return true;
+      return (t - (prev.timestampMs || 0)) >= 30000;
+    }
+    return true;
+  }
+
+  function filterEvents(events, view) {
+    if (view === 'all') return events.slice();
+    if (view === 'summary') return events.filter(function (e, i, arr) { return isSummaryEvent(e, i, arr); });
+    if (view === 'middle') return events.filter(function (e, i, arr) { return isMiddleEvent(e, i, arr); });
+    return events.slice();
+  }
+
+  var MAX_LOGS = 4;
+  var LOG_COLORS = ['#3fb950', '#58a6ff', '#f778ba', '#e3b341'];
+
+  function parseFile(json) {
+    var data = typeof json === 'string' ? JSON.parse(json) : json;
+    var events = Array.isArray(data) ? data : (data.events || []);
+    var start = null, end = null;
+    events.forEach(function (e) {
+      var t = e.timestampMs || (e.timestamp ? new Date(e.timestamp).getTime() : 0);
+      if (t) {
+        if (start === null || t < start) start = t;
+        if (end === null || t > end) end = t;
+      }
+    });
+    return {
+      events: events,
+      start: start || 0,
+      end: end || start || 0,
+      sessionId: data.sessionId,
+      url: data.url,
+      meetingCorrelationId: data.meetingCorrelationId || null,
+      participantName: data.participantName || null,
+      exportedAt: data.exportedAt,
+      eventCount: data.eventCount != null ? data.eventCount : events.length
+    };
+  }
+
+  function getVisibleLogs(logs) {
+    return logs.filter(function (l) { return l.visible; });
+  }
+
+  function buildMergedEvents(visibleLogs) {
+    var out = [];
+    visibleLogs.forEach(function (log, idx) {
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      log.data.events.forEach(function (ev) {
+        out.push({ _logIndex: log.index, _participantName: name, _logColor: LOG_COLORS[log.index % LOG_COLORS.length], ev: ev });
+      });
+    });
+    out.sort(function (a, b) {
+      var ta = a.ev.timestampMs || (a.ev.timestamp ? new Date(a.ev.timestamp).getTime() : 0);
+      var tb = b.ev.timestampMs || (b.ev.timestamp ? new Date(b.ev.timestamp).getTime() : 0);
+      return ta - tb;
+    });
+    return out;
+  }
+
+  function computeCorrelation(logs) {
+    var lines = [];
+    if (logs.length === 0) return lines;
+    var byCorrelationId = {};
+    var byUrl = {};
+    logs.forEach(function (l) {
+      var cid = l.data.meetingCorrelationId;
+      if (cid) { if (!byCorrelationId[cid]) byCorrelationId[cid] = []; byCorrelationId[cid].push(l); }
+      var url = l.data.url;
+      if (url) {
+        try { var path = new URL(url).pathname || url; } catch (e) { path = url; }
+        if (!byUrl[path]) byUrl[path] = []; byUrl[path].push(l);
+      }
+    });
+    Object.keys(byCorrelationId).forEach(function (cid) {
+      if (byCorrelationId[cid].length > 1)
+        lines.push('Same meeting correlation ID: "' + cid + '" (' + byCorrelationId[cid].length + ' logs).');
+    });
+    Object.keys(byUrl).forEach(function (path) {
+      if (byUrl[path].length > 1)
+        lines.push('Same meeting URL path: ' + path + ' (' + byUrl[path].length + ' logs).');
+    });
+    var overlapping = 0;
+    for (var i = 0; i < logs.length; i++) {
+      for (var j = i + 1; j < logs.length; j++) {
+        var a = logs[i].data, b = logs[j].data;
+        if (a.start <= b.end && b.start <= a.end) overlapping++;
+      }
+    }
+    if (logs.length > 1 && overlapping > 0)
+      lines.push('Time overlap: ' + overlapping + ' pair(s) of logs have overlapping time ranges.');
+    if (lines.length === 0 && logs.length > 1)
+      lines.push('No strong correlation criteria matched (set the same Meeting ID in the extension for clearer correlation).');
+    return lines;
+  }
+
+  function drawMetricChart(canvas, startMs, endMs, times, values, label, unit, color) {
+    drawMetricChartMulti(canvas, startMs, endMs, [{ times: times, values: values, color: color || '#58a6ff', label: label || '' }], unit);
+  }
+
+  function drawMetricChartMulti(canvas, startMs, endMs, seriesArray, unit) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var range = Math.max(1, endMs - startMs);
+    var allValid = [];
+    seriesArray.forEach(function (s) {
+      (s.values || []).forEach(function (v) {
+        if (v != null && !isNaN(v) && isFinite(v)) allValid.push(v);
+      });
+    });
+    var minV = allValid.length ? Math.min.apply(null, allValid) : 0;
+    var maxV = allValid.length ? Math.max.apply(null, allValid) : 1;
+    if (minV === maxV) maxV = minV + 1;
+    if (minV < 0) minV = 0;
+    var padding = { top: 8, right: 8, bottom: 28, left: 36 };
+    var plotW = w - padding.left - padding.right;
+    var plotH = h - padding.top - padding.bottom;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(26, 35, 50, 0.6)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#2d3a4d';
+    ctx.fillStyle = '#8b9eb0';
+    ctx.font = '10px ui-monospace, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(maxV.toFixed(1) + (unit || ''), padding.left - 4, padding.top + 10);
+    ctx.fillText(minV.toFixed(1) + (unit || ''), padding.left - 4, padding.top + plotH);
+    seriesArray.forEach(function (s) {
+      var times = s.times || [];
+      var values = s.values || [];
+      var color = s.color || '#58a6ff';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      var first = true;
+      for (var i = 0; i < times.length; i++) {
+        var v = values[i];
+        if (v == null || isNaN(v)) { first = true; continue; }
+        var x = padding.left + ((times[i] - startMs) / range) * plotW;
+        var y = padding.top + plotH - ((v - minV) / (maxV - minV)) * plotH;
+        if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    });
+    if (seriesArray.length > 1 && seriesArray.some(function (s) { return s.label; })) {
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      var legendY = h - 14;
+      var x = padding.left;
+      seriesArray.forEach(function (s) {
+        if (!s.label) return;
+        ctx.fillStyle = s.color || '#8b9eb0';
+        ctx.fillRect(x, legendY - 4, 10, 3);
+        ctx.fillStyle = '#8b9eb0';
+        ctx.fillText(s.label, x + 14, legendY);
+        x += ctx.measureText(s.label).width + 20;
+      });
+    }
+  }
+
+  function renderRuler(canvas, start, end, totalWidth) {
+    var w = totalWidth || canvas.offsetWidth;
+    canvas.width = w;
+    canvas.height = 24;
+    var ctx = canvas.getContext('2d');
+    var range = Math.max(1, end - start);
+    ctx.fillStyle = '#1a2332';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.strokeStyle = '#2d3a4d';
+    ctx.fillStyle = '#8b9eb0';
+    ctx.font = '11px ui-monospace, monospace';
+    var stepMs = [5000, 15000, 30000, 60000, 120000, 300000].find(function (s) { return range / s <= 18; }) || 300000;
+    for (var t = Math.floor(start / stepMs) * stepMs; t <= end; t += stepMs) {
+      var x = ((t - start) / range) * w;
+      ctx.beginPath();
+      ctx.moveTo(x, 18);
+      ctx.lineTo(x, 24);
+      ctx.stroke();
+      var d = new Date(t);
+      var label = d.toISOString().substr(11, 8);
+      if (x + 50 < w) ctx.fillText(label, x + 2, 12);
+    }
+  }
+
+  function buildFilteredMerged(visibleLogs, view) {
+    var out = [];
+    visibleLogs.forEach(function (log) {
+      var filtered = filterEvents(log.data.events, view);
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      var color = LOG_COLORS[log.index % LOG_COLORS.length];
+      filtered.forEach(function (ev) {
+        out.push({ _logIndex: log.index, _participantName: name, _logColor: color, ev: ev });
+      });
+    });
+    out.sort(function (a, b) {
+      var ta = a.ev.timestampMs || (a.ev.timestamp ? new Date(a.ev.timestamp).getTime() : 0);
+      var tb = b.ev.timestampMs || (b.ev.timestamp ? new Date(b.ev.timestamp).getTime() : 0);
+      return ta - tb;
+    });
+    return out;
+  }
+
+  function renderWaterfall(container, logsArray, view) {
+    if (!logsArray || logsArray.length === 0) {
+      container.innerHTML = '<div class="empty">Load WebRTC log JSON file(s) (max 4) to view the waterfall.</div>';
+      return;
+    }
+    var visibleLogs = getVisibleLogs(logsArray);
+    if (visibleLogs.length === 0) {
+      container.innerHTML = '<div class="empty">No logs selected. Enable at least one log above.</div>';
+      return;
+    }
+    var start = visibleLogs[0].data.start;
+    var end = visibleLogs[0].data.end;
+    visibleLogs.forEach(function (l) {
+      if (l.data.start < start) start = l.data.start;
+      if (l.data.end > end) end = l.data.end;
+    });
+    var range = Math.max(1, end - start);
+    var filteredMerged = buildFilteredMerged(visibleLogs, view);
+    if (filteredMerged.length === 0) {
+      container.innerHTML = '<div class="empty">No events in this view.</div>';
+      return;
+    }
+    var laneRows = {};
+    LANES.forEach(function (l) { laneRows[l.id] = []; });
+    filteredMerged.forEach(function (item) {
+      var ev = item.ev;
+      var lid = laneForEvent(ev);
+      if (laneRows[lid]) laneRows[lid].push(item);
+      var jl = getJoinLeave(ev);
+      if (jl && laneRows.join_leave) laneRows.join_leave.push({ ev: ev, jl: jl, _logIndex: item._logIndex, _participantName: item._participantName, _logColor: item._logColor });
+    });
+    var laneOrder = LANES.map(function (l) { return l.id; }).filter(function (lid) { return (laneRows[lid] || []).length > 0; });
+    var totalWidth = Math.max(1000, container.offsetWidth || 1000);
+    container.style.minWidth = totalWidth + 'px';
+
+    var merged = buildMergedEvents(visibleLogs);
+    container._waterfallState = { start: start, end: end, range: range, totalWidth: totalWidth, merged: merged };
+
+    var participantsByLog = [];
+    visibleLogs.forEach(function (log) {
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      var parts = buildParticipants(log.data.events, start, end);
+      var logColor = LOG_COLORS[log.index % LOG_COLORS.length];
+      parts.forEach(function (p) {
+        p._participantName = name;
+        p._logIndex = log.index;
+        p._color = logColor;
+      });
+      participantsByLog.push({ name: name, participants: parts });
+    });
+    var allParticipants = [];
+    participantsByLog.forEach(function (g) {
+      g.participants.forEach(function (p) {
+        allParticipants.push(p);
+      });
+    });
+
+    var html = '<div class="time-ruler" style="width:' + totalWidth + 'px">';
+    html += '<canvas id="rulerCanvas" width="' + totalWidth + '" height="24"></canvas>';
+    html += '<div class="time-ruler-click" id="rulerClick" title="Click to see all events at this time"></div>';
+    html += '</div>';
+
+    if (allParticipants.length > 0) {
+      html += '<div class="participants-section">';
+      html += '<h2>Participants (join → leave)</h2>';
+      allParticipants.forEach(function (p, i) {
+        var kinds = Object.keys(p.kinds).length ? Object.keys(p.kinds).join(', ') : 'media';
+        var label = (p._participantName || '') + ' – Participant ' + (i + 1) + ' (' + kinds + ')';
+        if (p.streamId != null && p.streamId !== '') label += ' · ' + p.streamId;
+        var leftPx = Math.max(0, ((p.joinMs - start) / range) * totalWidth);
+        var widthPx = Math.max(4, ((p.leaveMs - p.joinMs) / range) * totalWidth);
+        html += '<div class="participant-row">';
+        html += '<span class="participant-label" title="' + label.replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">' + label.replace(/</g, '&lt;') + '</span>';
+        html += '<div class="participant-bar-wrap" style="width:' + totalWidth + 'px">';
+        var joinIso = new Date(p.joinMs).toISOString();
+        var leaveIso = new Date(p.leaveMs).toISOString();
+        html += '<div class="participant-bar" style="left:' + leftPx + 'px;width:' + widthPx + 'px;background:' + (p._color || LOG_COLORS[p._logIndex % LOG_COLORS.length]) + '" title="Join ' + joinIso + ' → Leave ' + leaveIso + '" data-join="' + p.joinMs + '" data-leave="' + p.leaveMs + '" data-label="' + label.replace(/"/g, '&quot;') + '"></div>';
+        html += '</div></div>';
+      });
+      html += '</div>';
+    }
+
+    var iceByLog = visibleLogs.map(function (log) {
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      var byConn = buildIceCandidatesByConnection(log.data.events);
+      var connIds = Object.keys(byConn).filter(function (cid) {
+        var c = byConn[cid];
+        return (c.local && c.local.length > 0) || (c.remote && c.remote.length > 0);
+      });
+      return { name: name, logColor: LOG_COLORS[log.index % LOG_COLORS.length], byConn: byConn, connIds: connIds };
+    });
+    var hasAnyIce = iceByLog.some(function (p) { return p.connIds.length > 0; });
+    if (hasAnyIce) {
+      html += '<div class="ice-candidates-section">';
+      html += '<h2>ICE candidate pairs (per participant)</h2>';
+      iceByLog.forEach(function (p) {
+        if (p.connIds.length === 0) return;
+        html += '<div class="ice-participant-block" style="border-left-color:' + p.logColor + '">';
+        html += '<h3>' + p.name.replace(/</g, '&lt;') + '</h3>';
+        p.connIds.forEach(function (cid) {
+          var c = p.byConn[cid];
+          var locals = c.local || [];
+          var remotes = c.remote || [];
+          var maxRows = Math.max(locals.length, remotes.length, 1);
+          html += '<div class="ice-conn-block">';
+          html += '<div class="conn-id">Connection: ' + cid + '</div>';
+          html += '<table class="ice-pairs-table"><thead><tr><th>#</th><th>Local candidate</th><th>Remote candidate</th></tr></thead><tbody>';
+          for (var r = 0; r < maxRows; r++) {
+            var loc = locals[r];
+            var rem = remotes[r];
+            var localStr = loc ? (loc.address + ':' + loc.port + (loc.type ? ' (' + loc.type + (loc.protocol ? ' ' + loc.protocol : '') + ')' : '')) : '—';
+            var remoteStr = rem ? (rem.remoteAddress + ':' + rem.remotePort) : '—';
+            html += '<tr><td>' + (r + 1) + '</td><td class="local-cell">' + localStr.replace(/</g, '&lt;') + '</td><td class="remote-cell">' + remoteStr.replace(/</g, '&lt;') + '</td></tr>';
+          }
+          html += '</tbody></table></div>';
+        });
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    var allEventsForMetrics = [];
+    visibleLogs.forEach(function (l) { allEventsForMetrics = allEventsForMetrics.concat(l.data.events); });
+    var perParticipantSeries = visibleLogs.map(function (log) {
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      var color = LOG_COLORS[log.index % LOG_COLORS.length];
+      var statsEvents = log.data.events.filter(function (e) { return e.event === 'stats_summary'; });
+      var m = buildMetricsSeries(statsEvents, start, end);
+      return { label: name, color: color, series: m };
+    });
+    var hasAnyMetrics = perParticipantSeries.some(function (p) { return p.series.times.length > 0; });
+    if (hasAnyMetrics) {
+      html += '<div class="metrics-section">';
+      html += '<h2>Metrics</h2>';
+      html += '<p class="metrics-hint">One graph per metric; each line is one participant.</p>';
+      html += '<div class="metric-chart"><span class="metric-label">Packet rate (in)</span><canvas id="chartPacketRateIn" width="' + totalWidth + '" height="56"></canvas></div>';
+      html += '<div class="metric-chart"><span class="metric-label">Packet rate (out)</span><canvas id="chartPacketRateOut" width="' + totalWidth + '" height="56"></canvas></div>';
+      html += '<div class="metric-chart"><span class="metric-label">Packet loss %</span><canvas id="chartLoss" width="' + totalWidth + '" height="56"></canvas></div>';
+      html += '<div class="metric-chart"><span class="metric-label">Latency (RTT ms)</span><canvas id="chartLatency" width="' + totalWidth + '" height="56"></canvas></div>';
+      html += '<div class="metric-chart"><span class="metric-label">Jitter (ms)</span><canvas id="chartJitter" width="' + totalWidth + '" height="56"></canvas></div>';
+      html += '</div>';
+    }
+
+    laneOrder.forEach(function (lid) {
+      var items = laneRows[lid] || [];
+      var laneLabel = LANES.find(function (l) { return l.id === lid; });
+      if (laneLabel) laneLabel = laneLabel.label;
+      html += '<div class="lane" data-lane="' + lid + '">';
+      html += '<span class="lane-label">' + laneLabel + '</span>';
+      html += '<div class="lane-track" style="width:' + totalWidth + 'px">';
+      if (lid === 'join_leave') {
+        items.forEach(function (item) {
+          var ev = item.ev;
+          var jl = item.jl;
+          var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+          var leftPx = Math.max(0, ((t - start) / range) * totalWidth);
+          var widthPx = 14;
+          var bg = jl.type === 'join' ? JOIN_COLOR : LEAVE_COLOR;
+          var title = (item._participantName ? item._participantName + ': ' : '') + jl.label;
+          var timeStr = ev.timestamp ? ev.timestamp.substr(11, 12) : '';
+          var idx = filteredMerged.findIndex(function (m) { return m.ev === ev && m._participantName === item._participantName; });
+          if (idx < 0) idx = filteredMerged.findIndex(function (m) { return m.ev === ev; });
+          html += '<div class="block" style="left:' + leftPx + 'px;width:' + widthPx + 'px;background:' + bg + '" title="' + title.replace(/"/g, '&quot;') + '" data-merged-index="' + idx + '">';
+          html += '<span class="block-label">' + timeStr.replace(/</g, '&lt;') + '</span> <span class="badge">' + (jl.type === 'join' ? 'J' : 'L') + '</span>';
+          html += '</div>';
+        });
+      } else {
+        items.forEach(function (item) {
+          var ev = item.ev;
+          var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+          var leftPx = Math.max(0, ((t - start) / range) * totalWidth);
+          var widthPx = (ev.event === 'stats' || ev.event === 'stats_summary') ? 10 : 6;
+          var blockColor = item._logColor || (LANE_COLORS[lid] || '#6e7681');
+          var title = (item._participantName ? item._participantName + ': ' : '') + ev.event + (ev.data && ev.data.state ? ' ' + ev.data.state : '') + (ev.data && ev.data.kind ? ' ' + ev.data.kind : '');
+          if (ev.data && ev.data.streamId) title += ' streamId ' + ev.data.streamId;
+          var timeStr = ev.timestamp ? ev.timestamp.substr(11, 12) : '';
+          var jl = getJoinLeave(ev);
+          var extraClass = jl ? (jl.type === 'join' ? ' join-marker' : ' leave-marker') : '';
+          var badge = jl ? '<span class="badge">' + (jl.type === 'join' ? 'J' : 'L') + '</span>' : '';
+          var idx = filteredMerged.indexOf(item);
+          html += '<div class="block' + extraClass + '" style="left:' + leftPx + 'px;width:' + widthPx + 'px;background:' + blockColor + '" title="' + title.replace(/"/g, '&quot;') + '" data-merged-index="' + idx + '">';
+          html += '<span class="block-label">' + timeStr.replace(/</g, '&lt;') + '</span>' + badge;
+          html += '</div>';
+        });
+      }
+      html += '</div></div>';
+    });
+    container.innerHTML = html;
+    var rulerEl = container.querySelector('#rulerCanvas');
+    if (rulerEl) renderRuler(rulerEl, start, end, totalWidth);
+
+    if (hasAnyMetrics) {
+      function seriesFor(metricKey) {
+        return perParticipantSeries.map(function (p) {
+          var s = p.series;
+          return { times: s.times, values: s[metricKey] || [], color: p.color, label: p.label };
+        }).filter(function (s) { return s.times.length > 0; });
+      }
+      var cIn = container.querySelector('#chartPacketRateIn');
+      var cOut = container.querySelector('#chartPacketRateOut');
+      var cLoss = container.querySelector('#chartLoss');
+      var cLat = container.querySelector('#chartLatency');
+      var cJit = container.querySelector('#chartJitter');
+      if (cIn) drawMetricChartMulti(cIn, start, end, seriesFor('packetRateIn'), ' p/s');
+      if (cOut) drawMetricChartMulti(cOut, start, end, seriesFor('packetRateOut'), ' p/s');
+      if (cLoss) drawMetricChartMulti(cLoss, start, end, seriesFor('loss'), '%');
+      if (cLat) drawMetricChartMulti(cLat, start, end, seriesFor('latency'), ' ms');
+      if (cJit) drawMetricChartMulti(cJit, start, end, seriesFor('jitter'), ' ms');
+    }
+
+    var rulerClickEl = container.querySelector('#rulerClick');
+    if (rulerClickEl) {
+      rulerClickEl.addEventListener('click', function (e) {
+        var state = container._waterfallState;
+        if (!state || !state.merged || !state.merged.length) return;
+        var rect = this.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var t = state.start + (x / state.totalWidth) * state.range;
+        var windowMs = 1000;
+        var atTime = state.merged.filter(function (m) {
+          var tm = m.ev.timestampMs || (m.ev.timestamp ? new Date(m.ev.timestamp).getTime() : 0);
+          return tm >= t - windowMs / 2 && tm <= t + windowMs / 2;
+        });
+        var detail = document.getElementById('detail');
+        var content = document.getElementById('detailContent');
+        var timeStr = new Date(t).toISOString();
+        content.innerHTML = '<h3 class="time-heading">At this time: ' + timeStr + '</h3>';
+        content.innerHTML += '<p style="margin:0 0 12px;color:var(--muted)">' + atTime.length + ' event(s) within ±0.5s</p>';
+        atTime.forEach(function (m) {
+          content.innerHTML += '<div class="event-item"><h4>' + (m._participantName ? m._participantName + ': ' : '') + m.ev.event + ' <span style="color:var(--muted)">' + (m.ev.timestamp || '') + '</span></h4>';
+          if (m.ev.connectionId) content.innerHTML += '<p style="margin:0;font-size:10px">connectionId: ' + m.ev.connectionId + '</p>';
+          content.innerHTML += '<pre>' + JSON.stringify(m.ev.data || {}, null, 2) + '</pre></div>';
+        });
+        detail.classList.add('visible');
+      });
+    }
+
+    container.querySelectorAll('.block').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var i = parseInt(el.getAttribute('data-merged-index'), 10);
+        if (i < 0 || i >= filteredMerged.length) return;
+        var item = filteredMerged[i];
+        var ev = item.ev;
+        var detail = document.getElementById('detail');
+        var content = document.getElementById('detailContent');
+        content.innerHTML = '<h3>' + (item._participantName ? item._participantName + ': ' : '') + ev.event + '</h3><p><strong>' + (ev.timestamp || '') + '</strong></p>';
+        if (item._participantName) content.innerHTML += '<p>Participant: ' + item._participantName + '</p>';
+        if (ev.connectionId) content.innerHTML += '<p>connectionId: ' + ev.connectionId + '</p>';
+        if (ev.url) content.innerHTML += '<p>url: ' + ev.url + '</p>';
+        content.innerHTML += '<pre>' + JSON.stringify(ev.data || {}, null, 2) + '</pre>';
+        detail.classList.add('visible');
+      });
+    });
+
+    container.querySelectorAll('.participant-bar').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var joinMs = parseInt(el.getAttribute('data-join'), 10);
+        var leaveMs = parseInt(el.getAttribute('data-leave'), 10);
+        var label = el.getAttribute('data-label') || 'Participant';
+        var detail = document.getElementById('detail');
+        var content = document.getElementById('detailContent');
+        content.innerHTML = '<h3>Participant</h3><p><strong>' + label + '</strong></p>';
+        content.innerHTML += '<p>Join: ' + new Date(joinMs).toISOString() + '</p>';
+        content.innerHTML += '<p>Leave: ' + new Date(leaveMs).toISOString() + '</p>';
+        content.innerHTML += '<p style="color:var(--muted)">Duration: ' + ((leaveMs - joinMs) / 1000).toFixed(1) + ' s</p>';
+        detail.classList.add('visible');
+      });
+    });
+  }
+
+  function buildLegend() {
+    var html = '<span><span class="swatch" style="background:' + JOIN_COLOR + '"></span> Join</span>';
+    html += '<span><span class="swatch" style="background:' + LEAVE_COLOR + '"></span> Leave</span>';
+    html += '<span style="margin-left:8px">|</span>';
+    html += LANES.filter(function (l) { return l.id !== 'join_leave'; }).map(function (l) {
+      return '<span><span class="swatch" style="background:' + (LANE_COLORS[l.id] || '#6e7681') + '"></span> ' + l.label + '</span>';
+    }).join('');
+    document.getElementById('legend').innerHTML = html;
+  }
+
+  function renderFileList(logs) {
+    var wrap = document.getElementById('fileList');
+    var list = document.getElementById('fileListItems');
+    if (!logs || logs.length === 0) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    var maxReached = logs.length >= MAX_LOGS;
+    list.innerHTML = logs.map(function (log) {
+      var name = log.data.participantName || ('Log ' + (log.index + 1));
+      var checked = log.visible ? ' checked' : '';
+      var color = LOG_COLORS[log.index % LOG_COLORS.length];
+      return '<div class="file-item" data-index="' + log.index + '">' +
+        '<input type="checkbox" class="toggle-log" id="toggle-' + log.index + '"' + checked + ' title="Show/hide in timeline">' +
+        '<span class="log-colors" style="background:' + color + '"></span>' +
+        '<label class="name" for="toggle-' + log.index + '">' + name.replace(/</g, '&lt;') + ' (' + log.data.events.length + ' events)</label>' +
+        '<span class="remove" title="Remove">Remove</span></div>';
+    }).join('') + (maxReached ? '<p class="file-list-hint" style="margin:6px 0 0;font-size:10px;color:var(--muted)">Maximum (' + MAX_LOGS + ') logs. Remove one to add another.</p>' : '');
+  }
+
+  function renderCorrelation(logs) {
+    var wrap = document.getElementById('correlationSection');
+    var content = document.getElementById('correlationContent');
+    if (!logs || logs.length === 0) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    var lines = computeCorrelation(logs);
+    var list = lines.length ? '<ul><li>' + lines.join('</li><li>') + '</li></ul>' : '<p>One log loaded.</p>';
+    var perLogSummary = logs.map(function (l) {
+      var name = l.data.participantName || ('Log ' + (l.index + 1));
+      var color = LOG_COLORS[l.index % LOG_COLORS.length];
+      return '<span class="log-colors" style="background:' + color + '"></span> ' + name.replace(/</g, '&lt;') + ' (session ' + (l.data.sessionId || '—').slice(0, 8) + '…)';
+    }).join(' &middot; ');
+    var perLogDetails = logs.map(function (l) {
+      var name = l.data.participantName || ('Log ' + (l.index + 1)) || 'Unnamed';
+      var path = l.data.url ? (function () { try { return new URL(l.data.url).pathname; } catch (e) { return l.data.url; } }()) : '—';
+      var startStr = l.data.start ? new Date(l.data.start).toISOString() : '—';
+      var endStr = l.data.end ? new Date(l.data.end).toISOString() : '—';
+      var color = LOG_COLORS[l.index % LOG_COLORS.length];
+      return '<span class="log-colors" style="background:' + color + '"></span> ' + name.replace(/</g, '&lt;') + ': session ' + (l.data.sessionId || '—').slice(0, 12) + '…, path ' + path + ', ' + startStr.replace('T', ' ').slice(0, 19) + ' → ' + endStr.replace('T', ' ').slice(0, 19);
+    }).join('<br>');
+    content.innerHTML = list + '<p style="margin-top:8px">' + perLogSummary + '</p><details style="margin-top:6px"><summary>Per-log details</summary><p style="margin:6px 0 0;font-size:10px;line-height:1.4">' + perLogDetails + '</p></details>';
+  }
+
+  function refreshView() {
+    var logs = window.__webrtcLogs || [];
+    var view = document.querySelector('.toolbar .btn.active');
+    view = view ? view.getAttribute('data-view') || 'summary' : 'summary';
+    renderFileList(logs);
+    renderCorrelation(logs);
+    document.getElementById('empty').style.display = logs.length ? 'none' : 'block';
+    if (logs.length > 0) {
+      var visible = getVisibleLogs(logs);
+      var totalEvents = visible.reduce(function (sum, l) { return sum + l.data.events.length; }, 0);
+      var filteredCount = visible.reduce(function (sum, l) { return sum + filterEvents(l.data.events, view).length; }, 0);
+      document.getElementById('meta').textContent = visible.length + ' log(s) selected, ' + totalEvents + ' total events';
+      document.getElementById('count').textContent = 'Displaying ' + filteredCount + ' events';
+      renderWaterfall(document.getElementById('waterfall'), logs, view);
+    } else {
+      document.getElementById('meta').textContent = '';
+      document.getElementById('count').textContent = '';
+      document.getElementById('waterfall').innerHTML = '<div class="empty" id="empty">Load WebRTC log JSON file(s) (max 4) to view the waterfall.</div>';
+    }
+  }
+
+  document.getElementById('file').addEventListener('change', function () {
+    var fileInput = this;
+    var files = fileInput.files;
+    if (!files || files.length === 0) return;
+    if (!window.__webrtcLogs) window.__webrtcLogs = [];
+    var logs = window.__webrtcLogs;
+    function addOne(idx) {
+      if (idx >= files.length || logs.length >= MAX_LOGS) {
+        fileInput.value = '';
+        refreshView();
+        return;
+      }
+      var file = files[idx];
+      var reader = new FileReader();
+      reader.onload = (function (i) {
+        return function () {
+          try {
+            if (logs.length >= MAX_LOGS) { addOne(i + 1); return; }
+            var data = parseFile(reader.result);
+            logs.push({ index: logs.length, visible: true, data: data });
+            addOne(i + 1);
+          } catch (e) {
+            alert('Invalid JSON in ' + file.name + ': ' + e.message);
+            addOne(i + 1);
+          }
+        };
+      })(idx);
+      reader.readAsText(file);
+    }
+    addOne(0);
+  });
+
+  document.getElementById('fileList').addEventListener('change', function (e) {
+    if (e.target && e.target.classList.contains('toggle-log')) {
+      var idx = parseInt(e.target.closest('.file-item').getAttribute('data-index'), 10);
+      var logs = window.__webrtcLogs || [];
+      var log = logs.find(function (l) { return l.index === idx; });
+      if (log) {
+        log.visible = e.target.checked;
+        refreshView();
+      }
+    }
+  });
+
+  document.getElementById('fileList').addEventListener('click', function (e) {
+    if (e.target && e.target.classList.contains('remove')) {
+      var idx = parseInt(e.target.closest('.file-item').getAttribute('data-index'), 10);
+      var logs = window.__webrtcLogs || [];
+      var at = logs.findIndex(function (l) { return l.index === idx; });
+      if (at !== -1) {
+        logs.splice(at, 1);
+        logs.forEach(function (l, i) { l.index = i; });
+        refreshView();
+      }
+    }
+  });
+
+  document.querySelectorAll('.toolbar .btn[data-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.toolbar .btn[data-view]').forEach(function (b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      refreshView();
+    });
+  });
+
+  document.getElementById('closeDetail').addEventListener('click', function () {
+    document.getElementById('detail').classList.remove('visible');
+  });
+
+  buildLegend();
+})();
+  </script>
+</body>
+</html>

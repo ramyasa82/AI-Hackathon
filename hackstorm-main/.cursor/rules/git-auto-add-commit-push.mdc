@@ -1,0 +1,18 @@
+---
+description: After creating or modifying project files, add, commit, and push to git without the user having to ask
+alwaysApply: true
+---
+
+# Git: add, track, and push new/changed files
+
+Whenever you **create** or **modify** files in this project during a session:
+
+1. **Add** all new and modified files: `git add <paths>` (or `git add -A` if the change set is the whole working tree).
+2. **Commit** with a short, descriptive message: `git commit -m "Description of what was done"`.
+3. **Push** to the remote: `git push origin main` (or the current branch).
+
+Do this **yourself at the end of the same turn** where you created or changed files. The user should not have to ask to have new files added, tracked, or pushed.
+
+- Use `git status` first if you need to see what is untracked or modified.
+- Exclude only if the user or another rule says not to commit something (e.g. secrets, local overrides).
+- If the repo has no remote or push fails (e.g. auth), report that to the user; still add and commit locally.

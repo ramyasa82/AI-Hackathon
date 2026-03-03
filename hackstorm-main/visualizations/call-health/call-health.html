@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<!--
+  Call Health / Experience Score
+  Load a WebRTC log JSON (export from the extension). Computes a single 0–100
+  experience score from RTT, packet loss, and jitter (stats_summary), then
+  shows session-level score and optional trend.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Call Health – Experience Score</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4d;
+      --text: #e6edf3;
+      --muted: #8b9eb0;
+      --accent: #58a6ff;
+      --good: #3fb950;
+      --warn: #d29922;
+      --bad: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .toolbar input[type="file"] { display: none; }
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+    }
+    .btn:hover { background: #252f3f; border-color: var(--accent); }
+    .meta {
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 48px 24px;
+    }
+    .score-section {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .gauge-wrap {
+      position: relative;
+      width: 200px;
+      height: 110px;
+      margin: 0 auto 16px;
+    }
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .gauge-bg { stroke: var(--border); }
+    .gauge-fill {
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+    }
+    .gauge-value {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 8px;
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .gauge-value.good { color: var(--good); }
+    .gauge-value.warn { color: var(--warn); }
+    .gauge-value.bad { color: var(--bad); }
+    .gauge-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .breakdown-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+    .breakdown-card .label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 6px;
+    }
+    .breakdown-card .value {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .breakdown-card .score {
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .breakdown-card .score.good { color: var(--good); }
+    .breakdown-card .score.warn { color: var(--warn); }
+    .breakdown-card .score.bad { color: var(--bad); }
+    .trend-section {
+      margin-top: 24px;
+    }
+    .trend-section h3 {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    .trend-chart {
+      height: 56px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .trend-chart canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .formula-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .per-log-section {
+      margin-top: 24px;
+    }
+    .per-log-section h3 {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    .per-log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .per-log-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .per-log-item .name { flex: 1; color: var(--text); }
+    .per-log-item .score { font-weight: 600; min-width: 2.5em; text-align: right; }
+    .per-log-item .score.good { color: var(--good); }
+    .per-log-item .score.warn { color: var(--warn); }
+    .per-log-item .score.bad { color: var(--bad); }
+    .per-log-bar {
+      flex: 0 0 80px;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .per-log-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <label class="btn"><input type="file" id="file" accept=".json" multiple> Load log file(s)</label>
+    <span id="fileName" class="meta" style="padding:0;background:transparent"></span>
+  </div>
+  <div class="meta" id="meta" style="display:none"></div>
+  <div class="main">
+    <div class="empty" id="empty">
+      <p id="emptyPrompt">Load a WebRTC log JSON file to see the call health / experience score.</p>
+      <p id="emptyReason" style="display:none; margin-top:12px; font-size:12px; max-width:420px; margin-left:auto; margin-right:auto;"></p>
+    </div>
+    <div id="content" style="display:none">
+      <div class="score-section">
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 110" preserveAspectRatio="xMidYMax meet">
+            <path id="gaugeBg" class="gauge-bg" fill="none" stroke-width="12" d="M 20 95 A 80 80 0 0 1 180 95" />
+            <path id="gaugeFill" class="gauge-fill" fill="none" stroke-width="12" d="M 20 95 A 80 80 0 0 1 180 95" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+          </svg>
+          <div id="gaugeValue" class="gauge-value">—</div>
+        </div>
+        <div class="gauge-label">Experience score</div>
+      </div>
+      <div class="breakdown" id="breakdown"></div>
+      <div class="trend-section" id="trendSection">
+        <h3>Score over time</h3>
+        <div class="trend-chart"><canvas id="trendCanvas"></canvas></div>
+      </div>
+      <div class="per-log-section" id="perLogSection" style="display:none">
+        <h3>Per-log scores</h3>
+        <ul class="per-log-list" id="perLogList"></ul>
+      </div>
+      <p class="formula-note" id="formulaNote"></p>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  // —— Scoring thresholds (tune to taste) ——
+  var RTT_BANDS = [
+    { max: 150, score: 100 },
+    { max: 300, score: 85 },
+    { max: 500, score: 65 },
+    { max: 800, score: 40 },
+    { max: Infinity, score: 15 }
+  ];
+  var LOSS_BANDS = [
+    { max: 1, score: 100 },
+    { max: 3, score: 80 },
+    { max: 5, score: 60 },
+    { max: 10, score: 35 },
+    { max: Infinity, score: 10 }
+  ];
+  var JITTER_BANDS = [
+    { max: 20, score: 100 },
+    { max: 50, score: 80 },
+    { max: 100, score: 55 },
+    { max: 200, score: 30 },
+    { max: Infinity, score: 10 }
+  ];
+
+  function scoreFromBands(value, bands) {
+    if (value == null || !isFinite(value)) return null;
+    for (var i = 0; i < bands.length; i++) {
+      if (value <= bands[i].max) return bands[i].score;
+    }
+    return bands[bands.length - 1].score;
+  }
+
+  function extractSamples(events) {
+    var samples = [];
+    events.forEach(function (ev) {
+      if (ev.event !== 'stats_summary' || !ev.data || !ev.data.summary) return;
+      var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+      if (t <= 0) return;
+      var s = ev.data.summary;
+      var inbound = s.inbound || [];
+      var outbound = s.outbound || [];
+      var pairs = s.candidatePairs || [];
+      var packetsIn = 0, lostIn = 0;
+      inbound.forEach(function (r) {
+        packetsIn += r.packetsReceived || 0;
+        lostIn += r.packetsLost || 0;
+      });
+      var totalIn = packetsIn + lostIn;
+      var lossPct = totalIn > 0 ? (lostIn / totalIn) * 100 : 0;
+      var rttMs = null;
+      if (inbound.length && inbound[0].roundTripTime != null) rttMs = inbound[0].roundTripTime * 1000;
+      if ((rttMs == null || isNaN(rttMs)) && pairs.length && pairs[0].currentRoundTripTime != null)
+        rttMs = pairs[0].currentRoundTripTime * 1000;
+      var jitterMs = null;
+      if (inbound.length && inbound[0].jitter != null) jitterMs = inbound[0].jitter * 1000;
+      var rttScore = scoreFromBands(rttMs, RTT_BANDS);
+      var lossScore = scoreFromBands(lossPct, LOSS_BANDS);
+      var jitterScore = scoreFromBands(jitterMs, JITTER_BANDS);
+      var count = 0;
+      var sum = 0;
+      if (rttScore != null) { count++; sum += rttScore; }
+      if (lossScore != null) { count++; sum += lossScore; }
+      if (jitterScore != null) { count++; sum += jitterScore; }
+      var experience = count > 0 ? Math.round(sum / count) : null;
+      samples.push({
+        t: t,
+        rttMs: rttMs,
+        lossPct: lossPct,
+        jitterMs: jitterMs,
+        rttScore: rttScore,
+        lossScore: lossScore,
+        jitterScore: jitterScore,
+        experience: experience
+      });
+    });
+    samples.sort(function (a, b) { return a.t - b.t; });
+    return samples;
+  }
+
+  function sessionScore(samples) {
+    if (!samples.length) return { mean: null, median: null, min: null, count: 0 };
+    var withScore = samples.filter(function (s) { return s.experience != null; });
+    if (!withScore.length) return { mean: null, median: null, min: null, count: samples.length };
+    var sum = 0;
+    withScore.forEach(function (s) { sum += s.experience; });
+    var mean = Math.round(sum / withScore.length);
+    var sorted = withScore.slice().sort(function (a, b) { return a.experience - b.experience; });
+    var mid = Math.floor(sorted.length / 2);
+    var median = sorted.length % 2 ? sorted[mid].experience : Math.round((sorted[mid - 1].experience + sorted[mid].experience) / 2);
+    var min = sorted[0].experience;
+    return { mean: mean, median: median, min: min, count: withScore.length };
+  }
+
+  function avgMetric(samples, key) {
+    var vals = samples.filter(function (s) { return s[key] != null && isFinite(s[key]); }).map(function (s) { return s[key]; });
+    if (!vals.length) return null;
+    var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+    return sum / vals.length;
+  }
+
+  function scoreClass(s) {
+    if (s == null) return '';
+    return s >= 70 ? 'good' : s >= 40 ? 'warn' : 'bad';
+  }
+  function fmtRtt(ms) { return ms != null ? Math.round(ms) + ' ms' : '—'; }
+  function fmtLoss(p) { return p != null ? p.toFixed(2) + '%' : '—'; }
+  function fmtJitter(ms) { return ms != null ? Math.round(ms) + ' ms' : '—'; }
+
+  function computeLogResult(log) {
+    var events = log.events || [];
+    var samples = extractSamples(events);
+    var result = sessionScore(samples);
+    var displayScore = result.mean != null ? result.mean : result.median;
+    if (displayScore == null) return null;
+    var avgRtt = avgMetric(samples, 'rttMs');
+    var avgLoss = avgMetric(samples, 'lossPct');
+    var avgJitter = avgMetric(samples, 'jitterMs');
+    var rttScores = samples.filter(function (s) { return s.rttScore != null; });
+    var lossScores = samples.filter(function (s) { return s.lossScore != null; });
+    var jitterScores = samples.filter(function (s) { return s.jitterScore != null; });
+    var avgRttScore = rttScores.length ? rttScores.reduce(function (a, s) { return a + s.rttScore; }, 0) / rttScores.length : null;
+    var avgLossScore = lossScores.length ? lossScores.reduce(function (a, s) { return a + s.lossScore; }, 0) / lossScores.length : null;
+    var avgJitterScore = jitterScores.length ? jitterScores.reduce(function (a, s) { return a + s.jitterScore; }, 0) / jitterScores.length : null;
+    return {
+      log: log,
+      displayScore: displayScore,
+      samples: samples,
+      result: result,
+      participantName: log.participantName || log.sessionId || 'Participant',
+      avgRtt: avgRtt,
+      avgLoss: avgLoss,
+      avgJitter: avgJitter,
+      avgRttScore: avgRttScore,
+      avgLossScore: avgLossScore,
+      avgJitterScore: avgJitterScore,
+      eventCount: events.length
+    };
+  }
+
+  function render(logOrLogs) {
+    var isMulti = Array.isArray(logOrLogs);
+    var logs = isMulti ? logOrLogs : [logOrLogs];
+    var results = [];
+    var totalEvents = 0;
+    for (var i = 0; i < logs.length; i++) {
+      var log = logs[i];
+      if (!log.events) log = { events: log };
+      totalEvents += (log.events || []).length;
+      var r = computeLogResult(log);
+      if (r) results.push(r);
+    }
+
+    if (results.length === 0) {
+      document.getElementById('empty').style.display = 'block';
+      document.getElementById('content').style.display = 'none';
+      document.getElementById('emptyPrompt').textContent = 'No score for this log' + (logs.length > 1 ? 's' : '');
+      var reasonEl = document.getElementById('emptyReason');
+      reasonEl.style.display = 'block';
+      var events = logs[0] && (logs[0].events || logs[0]).length;
+      if (totalEvents === 0 || (logs.length === 1 && (logs[0].events || []).length === 0)) {
+        reasonEl.textContent = 'This log has no events (empty export). Export a log from a live call with the extension, or try a sample log from CallLogs/FakeLogs/ (e.g. 01-smooth-standup-four-participants/webrtc-log-fake-alex.json).';
+      } else {
+        reasonEl.textContent = 'This log has no stats data (no stats_summary events with RTT, loss, jitter). Use a log captured during a live call with the extension, or try a sample from CallLogs/FakeLogs/.';
+      }
+      return;
+    }
+
+    document.getElementById('empty').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('emptyPrompt').textContent = 'Load a WebRTC log JSON file to see the call health / experience score.';
+    document.getElementById('emptyReason').style.display = 'none';
+
+    var displayScore;
+    var avgRtt, avgLoss, avgJitter, avgRttScore, avgLossScore, avgJitterScore;
+    var samples = results[0].samples;
+    var result = results[0].result;
+
+    if (results.length === 1) {
+      displayScore = results[0].displayScore;
+      avgRtt = results[0].avgRtt;
+      avgLoss = results[0].avgLoss;
+      avgJitter = results[0].avgJitter;
+      avgRttScore = results[0].avgRttScore;
+      avgLossScore = results[0].avgLossScore;
+      avgJitterScore = results[0].avgJitterScore;
+      document.getElementById('meta').style.display = 'block';
+      var participant = results[0].participantName;
+      var startMs = samples.length ? samples[0].t : 0;
+      var endMs = samples.length ? samples[samples.length - 1].t : 0;
+      var durationSec = (endMs - startMs) / 1000;
+      document.getElementById('meta').textContent = participant + ' · ' + result.count + ' samples · ' + (durationSec < 60 ? durationSec.toFixed(1) + ' s' : (durationSec / 60).toFixed(1) + ' min');
+      document.getElementById('perLogSection').style.display = 'none';
+    } else {
+      displayScore = Math.round(results.reduce(function (a, r) { return a + r.displayScore; }, 0) / results.length);
+      var rttVals = results.filter(function (r) { return r.avgRtt != null; });
+      var lossVals = results.filter(function (r) { return r.avgLoss != null; });
+      var jitterVals = results.filter(function (r) { return r.avgJitter != null; });
+      avgRtt = rttVals.length ? rttVals.reduce(function (a, r) { return a + r.avgRtt; }, 0) / rttVals.length : null;
+      avgLoss = lossVals.length ? lossVals.reduce(function (a, r) { return a + r.avgLoss; }, 0) / lossVals.length : null;
+      avgJitter = jitterVals.length ? jitterVals.reduce(function (a, r) { return a + r.avgJitter; }, 0) / jitterVals.length : null;
+      var rttScoreVals = results.filter(function (r) { return r.avgRttScore != null; });
+      var lossScoreVals = results.filter(function (r) { return r.avgLossScore != null; });
+      var jitterScoreVals = results.filter(function (r) { return r.avgJitterScore != null; });
+      avgRttScore = rttScoreVals.length ? rttScoreVals.reduce(function (a, r) { return a + r.avgRttScore; }, 0) / rttScoreVals.length : null;
+      avgLossScore = lossScoreVals.length ? lossScoreVals.reduce(function (a, r) { return a + r.avgLossScore; }, 0) / lossScoreVals.length : null;
+      avgJitterScore = jitterScoreVals.length ? jitterScoreVals.reduce(function (a, r) { return a + r.avgJitterScore; }, 0) / jitterScoreVals.length : null;
+      document.getElementById('meta').style.display = 'block';
+      document.getElementById('meta').textContent = results.length + ' logs · average score ' + displayScore;
+      document.getElementById('perLogSection').style.display = 'block';
+      var listHtml = '';
+      results.forEach(function (r) {
+        var barColor = r.displayScore >= 70 ? 'var(--good)' : r.displayScore >= 40 ? 'var(--warn)' : 'var(--bad)';
+        listHtml += '<li class="per-log-item">' +
+          '<span class="name">' + escapeHtml(r.participantName) + '</span>' +
+          '<div class="per-log-bar"><div class="per-log-bar-fill" style="width:' + r.displayScore + '%;background:' + barColor + '"></div></div>' +
+          '<span class="score ' + scoreClass(r.displayScore) + '">' + r.displayScore + '</span>' +
+        '</li>';
+      });
+      document.getElementById('perLogList').innerHTML = listHtml;
+    }
+
+    var gaugeFill = document.getElementById('gaugeFill');
+    var circumference = Math.PI * 80;
+    var offset = circumference - (displayScore / 100) * circumference;
+    gaugeFill.setAttribute('stroke-dashoffset', offset);
+    if (displayScore >= 70) gaugeFill.setAttribute('stroke', 'var(--good)');
+    else if (displayScore >= 40) gaugeFill.setAttribute('stroke', 'var(--warn)');
+    else gaugeFill.setAttribute('stroke', 'var(--bad)');
+
+    var gaugeValueEl = document.getElementById('gaugeValue');
+    gaugeValueEl.textContent = displayScore;
+    gaugeValueEl.className = 'gauge-value' + (displayScore >= 70 ? ' good' : displayScore >= 40 ? ' warn' : ' bad');
+
+    document.getElementById('breakdown').innerHTML =
+      '<div class="breakdown-card">' +
+        '<div class="label">RTT (avg)</div>' +
+        '<div class="value">' + fmtRtt(avgRtt) + '</div>' +
+        '<div class="score ' + scoreClass(avgRttScore) + '">' + (avgRttScore != null ? 'score ' + Math.round(avgRttScore) : '—') + '</div>' +
+      '</div>' +
+      '<div class="breakdown-card">' +
+        '<div class="label">Packet loss (avg)</div>' +
+        '<div class="value">' + fmtLoss(avgLoss) + '</div>' +
+        '<div class="score ' + scoreClass(avgLossScore) + '">' + (avgLossScore != null ? 'score ' + Math.round(avgLossScore) : '—') + '</div>' +
+      '</div>' +
+      '<div class="breakdown-card">' +
+        '<div class="label">Jitter (avg)</div>' +
+        '<div class="value">' + fmtJitter(avgJitter) + '</div>' +
+        '<div class="score ' + scoreClass(avgJitterScore) + '">' + (avgJitterScore != null ? 'score ' + Math.round(avgJitterScore) : '—') + '</div>' +
+      '</div>';
+
+    document.getElementById('formulaNote').textContent =
+      (results.length > 1 ? 'Aggregate = average of per-log scores. ' : '') +
+      'Experience score = average of RTT, loss, and jitter component scores (0–100 each). Session score = mean of per-sample scores. ' +
+      (result.min != null && results.length === 1 ? 'Lowest point in call: ' + result.min + '.' : '');
+
+    var canvas = document.getElementById('trendCanvas');
+    var ctx = canvas.getContext('2d');
+    var w = canvas.parentElement.offsetWidth;
+    var h = 56;
+    canvas.width = w;
+    canvas.height = h;
+
+    if (results.length > 1) {
+      document.getElementById('trendSection').querySelector('h3').textContent = 'Score over time';
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'var(--muted)';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Trend shows single-call only. See per-log scores above.', w / 2, h / 2);
+    } else if (samples.length < 2) {
+      document.getElementById('trendSection').querySelector('h3').textContent = 'Score over time';
+      ctx.fillStyle = 'var(--muted)';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Not enough samples for trend', w / 2, h / 2);
+    } else {
+      document.getElementById('trendSection').querySelector('h3').textContent = 'Score over time';
+      var withScore = samples.filter(function (s) { return s.experience != null; });
+      var t0 = withScore[0].t, t1 = withScore[withScore.length - 1].t;
+      var span = t1 - t0 || 1;
+      var pad = 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'var(--accent)';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (var i = 0; i < withScore.length; i++) {
+        var x = pad + (withScore[i].t - t0) / span * (w - 2 * pad);
+        var y = h - pad - (withScore[i].experience / 100) * (h - 2 * pad);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function escapeHtml(s) {
+    var div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  document.getElementById('file').addEventListener('change', function () {
+    var files = this.files;
+    if (!files || files.length === 0) return;
+    document.getElementById('fileName').textContent = files.length === 1 ? files[0].name : files.length + ' files';
+    var pending = files.length;
+    var logs = [];
+    var hadError = false;
+    function done() {
+      pending--;
+      if (pending > 0) return;
+      if (hadError) return;
+      if (logs.length === 0) render([]);
+      else if (logs.length === 1) render(logs[0]);
+      else render(logs);
+    }
+    for (var i = 0; i < files.length; i++) {
+      (function (f) {
+        var r = new FileReader();
+        r.onload = function () {
+          try {
+            var log = JSON.parse(r.result);
+            if (!log.events) log = { events: log };
+            logs.push(log);
+          } catch (e) {
+            hadError = true;
+            alert('Invalid JSON in ' + f.name + ': ' + e.message);
+          }
+          done();
+        };
+        r.readAsText(f);
+      })(files[i]);
+    }
+  });
+})();
+  </script>
+</body>
+</html>

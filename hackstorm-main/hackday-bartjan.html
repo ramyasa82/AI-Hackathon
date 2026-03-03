@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hackday – Meeting view (Bart Jan)</title>
+  <style>
+    :root {
+      --bg: #fff8f5;
+      --card: #ffffff;
+      --border: #f0d8e8;
+      --pink: #ffb3c6;
+      --mint: #b5e8d9;
+      --lavender: #c9b8e8;
+      --peach: #ffd9b8;
+      --cream: #fff4e6;
+      --text: #5a4a6a;
+      --text-soft: #8b7a9a;
+      --shadow: rgba(201, 184, 232, 0.25);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      background-image: linear-gradient(135deg, var(--cream) 0%, var(--bg) 50%, #f5eeff 100%);
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--card);
+      border-bottom: 2px solid var(--border);
+      border-radius: 0 0 16px 16px;
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+    .toolbar label {
+      cursor: pointer;
+      padding: 8px 16px;
+      background: linear-gradient(180deg, var(--lavender), #b8a0d8);
+      color: white;
+      border-radius: 12px;
+      font-weight: 600;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+    .toolbar label:hover { filter: brightness(1.08); }
+    .toolbar input[type="file"] { display: none; }
+    .toolbar .hint { color: var(--text-soft); font-size: 13px; }
+    .main {
+      max-width: 1000px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+    .condensed {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 6px 20px var(--shadow);
+      border: 2px solid var(--border);
+    }
+    .condensed h2 {
+      margin: 0 0 16px;
+      font-size: 18px;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .timeline-wrap {
+      position: relative;
+      height: 50vh;
+      min-height: 160px;
+      background: linear-gradient(180deg, var(--cream), #f8f0ff);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .timeline-bar-segments {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: 0;
+      display: flex;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .timeline-segment {
+      position: absolute;
+      bottom: 0;
+      border-radius: 8px 8px 0 0;
+      background: linear-gradient(180deg, var(--pink), var(--lavender));
+      opacity: 0.9;
+      min-height: 16px;
+      transition: height 0.2s ease;
+    }
+    .timeline-marker {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      cursor: pointer;
+      z-index: 2;
+    }
+    .timeline-marker.join { background: var(--mint); }
+    .timeline-marker.leave { background: var(--peach); }
+    .timeline-marker.start { background: var(--lavender); width: 18px; height: 18px; }
+    .timeline-marker.end { background: var(--pink); width: 18px; height: 18px; }
+    .timeline-marker:hover { filter: brightness(1.1); transform: translate(-50%, -50%) scale(1.15); }
+    .timeline-codecs {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 8px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .timeline-codec-chip {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.85);
+      color: var(--text);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 4px var(--shadow);
+    }
+    .participant-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .participant-chip {
+      padding: 8px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .participant-chip:nth-child(4n+1) { background: var(--pink); color: #6b3a4a; }
+    .participant-chip:nth-child(4n+2) { background: var(--mint); color: #2d5a4a; }
+    .participant-chip:nth-child(4n+3) { background: var(--lavender); color: #4a3a6b; }
+    .participant-chip:nth-child(4n+4) { background: var(--peach); color: #6b4a2d; }
+    .participant-chip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+    .panel {
+      position: fixed;
+      right: 0;
+      top: 0;
+      width: 360px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--card);
+      border-left: 2px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+      box-shadow: -8px 0 24px var(--shadow);
+      display: none;
+    }
+    .panel.visible { display: block; }
+    .panel h3 { margin: 0 0 12px; font-size: 16px; color: var(--text); }
+    .panel .close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 2px solid var(--border);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--text-soft);
+    }
+    .panel .close:hover { background: var(--pink); color: white; }
+    .panel .meta { font-size: 12px; color: var(--text-soft); margin-bottom: 12px; }
+    .panel ul { margin: 0; padding-left: 20px; }
+    .panel li { margin-bottom: 6px; cursor: pointer; }
+    .panel li:hover { color: var(--lavender); }
+    .panel pre { font-size: 11px; background: var(--cream); padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-soft);
+    }
+    .empty-state p { margin: 0 0 8px; }
+    .breadcrumb { font-size: 12px; color: var(--text-soft); margin-bottom: 12px; }
+    .breadcrumb span { cursor: pointer; }
+    .breadcrumb span:hover { text-decoration: underline; }
+    .event-row { padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; }
+    .event-row:hover { background: var(--cream); }
+    .event-row .ts { color: var(--text-soft); margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <label><input type="file" id="file" accept=".json" multiple> Load log files</label>
+    <span class="hint">Max 4 files · Same format as WebRTC Logger export</span>
+  </div>
+  <div class="main">
+    <div class="condensed" id="condensed">
+      <div class="empty-state" id="emptyState">
+        <p>Load 1–4 WebRTC log JSON files to see a condensed meeting view.</p>
+        <p>You’ll see start, who joined when, and stop — then click through to details.</p>
+      </div>
+      <div id="condensedContent" style="display:none">
+        <h2>Meeting overview</h2>
+        <div class="timeline-wrap" id="timelineWrap">
+          <div class="timeline-bar-segments" id="timelineBarSegments"></div>
+          <div class="timeline-codecs" id="timelineCodecs"></div>
+          <div id="timelineMarkers"></div>
+        </div>
+        <div class="participant-strip" id="participantStrip"></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="panel">
+    <button type="button" class="close" id="panelClose" aria-label="Close">&times;</button>
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div id="panelContent"></div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+  var MAX_FILES = 4;
+  var logs = [];
+  var state = { startMs: null, endMs: null, participants: [], joinEvents: [], leaveEvents: [] };
+
+  function parseLog(json) {
+    var data = typeof json === 'string' ? JSON.parse(json) : json;
+    var events = Array.isArray(data) ? data : (data.events || []);
+    var start = null, end = null;
+    events.forEach(function (e) {
+      var t = e.timestampMs || (e.timestamp ? new Date(e.timestamp).getTime() : 0);
+      if (t) {
+        if (start === null || t < start) start = t;
+        if (end === null || t > end) end = t;
+      }
+    });
+    return {
+      participantName: data.participantName || null,
+      url: data.url || null,
+      exportedAt: data.exportedAt || null,
+      events: events,
+      start: start || 0,
+      end: end || start || 0
+    };
+  }
+
+  function getJoinLeave(ev) {
+    if (ev.event === 'connection_created') return { type: 'join', label: 'Connection created' };
+    if (ev.event === 'ice_connection_state' && ev.data && ev.data.state === 'connected') return { type: 'join', label: 'ICE connected' };
+    if (ev.event === 'connection_state' && ev.data && ev.data.state === 'connected') return { type: 'join', label: 'Connected' };
+    if (ev.event === 'track' && ev.data) return { type: 'join', label: 'Track ' + (ev.data.kind || '') };
+    if (ev.event === 'track_ended') return { type: 'leave', label: 'Track ended' };
+    if (ev.event === 'connection_state' && ev.data && (ev.data.state === 'closed' || ev.data.state === 'failed')) return { type: 'leave', label: 'Connection ' + ev.data.state };
+    if (ev.event === 'ice_connection_state' && ev.data && (ev.data.state === 'closed' || ev.data.state === 'failed')) return { type: 'leave', label: 'ICE ' + ev.data.state };
+    return null;
+  }
+
+  function extractCodecsFromEvents(events) {
+    var codecSet = {};
+    events.forEach(function (ev) {
+      if (ev.event !== 'stats' || !ev.data || typeof ev.data !== 'object') return;
+      var data = ev.data;
+      for (var key in data) {
+        if (Object.prototype.hasOwnProperty.call(data, key)) {
+          var v = data[key];
+          if (v && v.type === 'codec' && v.mimeType) codecSet[v.mimeType] = true;
+        }
+      }
+    });
+    return Object.keys(codecSet).sort();
+  }
+
+  function buildState() {
+    state.startMs = null;
+    state.endMs = null;
+    state.participants = [];
+    state.joinEvents = [];
+    state.leaveEvents = [];
+    state.codecs = [];
+    logs.forEach(function (log, logIdx) {
+      var name = log.participantName || ('Log ' + (logIdx + 1));
+      if (log.start != null && (state.startMs === null || log.start < state.startMs)) state.startMs = log.start;
+      if (log.end != null && (state.endMs === null || log.end > state.endMs)) state.endMs = log.end;
+      log.events.forEach(function (ev) {
+        var t = ev.timestampMs || (ev.timestamp ? new Date(ev.timestamp).getTime() : 0);
+        var jl = getJoinLeave(ev);
+        if (jl) {
+          var rec = { logIdx: logIdx, participantName: name, ev: ev, time: t, jl: jl };
+          if (jl.type === 'join') state.joinEvents.push(rec);
+          else state.leaveEvents.push(rec);
+        }
+      });
+      state.participants.push({ logIdx: logIdx, name: name, start: log.start, end: log.end, events: log.events });
+    });
+    if (state.startMs == null) state.startMs = 0;
+    if (state.endMs == null || state.endMs <= state.startMs) state.endMs = state.startMs + 1;
+    var codecSet = {};
+    logs.forEach(function (log) {
+      extractCodecsFromEvents(log.events || []).forEach(function (m) { codecSet[m] = true; });
+    });
+    state.codecs = Object.keys(codecSet).sort();
+    var range = Math.max(1, state.endMs - state.startMs);
+    var boundaries = [];
+    state.participants.forEach(function (p) {
+      var joins = state.joinEvents.filter(function (r) { return r.logIdx === p.logIdx; });
+      var leaves = state.leaveEvents.filter(function (r) { return r.logIdx === p.logIdx; });
+      var firstJoin = joins.length ? Math.min.apply(null, joins.map(function (r) { return r.time; })) : p.start;
+      var lastLeave = leaves.length ? Math.max.apply(null, leaves.map(function (r) { return r.time; })) : state.endMs;
+      boundaries.push({ t: firstJoin, delta: 1 });
+      boundaries.push({ t: lastLeave + 1, delta: -1 });
+    });
+    boundaries.sort(function (a, b) { return a.t - b.t; });
+    state.segments = [];
+    var count = 0;
+    var prevT = state.startMs;
+    boundaries.forEach(function (b) {
+      var t = Math.max(state.startMs, Math.min(state.endMs, b.t));
+      if (t > prevT && count > 0) {
+        state.segments.push({ startMs: prevT, endMs: t, count: count });
+      }
+      count += b.delta;
+      prevT = t;
+    });
+    if (prevT < state.endMs && count > 0) {
+      state.segments.push({ startMs: prevT, endMs: state.endMs, count: count });
+    }
+    if (state.segments.length === 0 && state.participants.length > 0) {
+      state.segments.push({ startMs: state.startMs, endMs: state.endMs, count: state.participants.length });
+    }
+  }
+
+  function renderCondensed() {
+    document.getElementById('emptyState').style.display = logs.length ? 'none' : 'block';
+    document.getElementById('condensedContent').style.display = logs.length ? 'block' : 'none';
+    if (logs.length === 0) return;
+    buildState();
+    var range = Math.max(1, state.endMs - state.startMs);
+    var maxCount = 1;
+    state.segments.forEach(function (s) { if (s.count > maxCount) maxCount = s.count; });
+    var segmentsEl = document.getElementById('timelineBarSegments');
+    segmentsEl.innerHTML = '';
+    state.segments.forEach(function (seg) {
+      var leftPct = ((seg.startMs - state.startMs) / range) * 100;
+      var widthPct = ((seg.endMs - seg.startMs) / range) * 100;
+      var heightPct = Math.max(18, Math.min(88, 18 + (seg.count / maxCount) * 70));
+      var div = document.createElement('div');
+      div.className = 'timeline-segment';
+      div.style.left = leftPct + '%';
+      div.style.width = widthPct + '%';
+      div.style.height = heightPct + '%';
+      div.title = seg.count + ' participant(s)';
+      segmentsEl.appendChild(div);
+    });
+    var codecsEl = document.getElementById('timelineCodecs');
+    codecsEl.innerHTML = '';
+    state.codecs.forEach(function (mime) {
+      var chip = document.createElement('span');
+      chip.className = 'timeline-codec-chip';
+      chip.textContent = mime;
+      codecsEl.appendChild(chip);
+    });
+    var wrap = document.getElementById('timelineWrap');
+    var markersEl = document.getElementById('timelineMarkers');
+    markersEl.innerHTML = '';
+    var startPct = 0;
+    var endPct = 100;
+    var startM = document.createElement('div');
+    startM.className = 'timeline-marker start';
+    startM.style.left = '0%';
+    startM.title = 'Start: ' + new Date(state.startMs).toISOString();
+    startM.dataset.view = 'meeting';
+    markersEl.appendChild(startM);
+    var endM = document.createElement('div');
+    endM.className = 'timeline-marker end';
+    endM.style.left = '100%';
+    endM.title = 'End: ' + new Date(state.endMs).toISOString();
+    endM.dataset.view = 'meeting';
+    markersEl.appendChild(endM);
+    state.joinEvents.slice(0, 20).forEach(function (rec, i) {
+      var pct = ((rec.time - state.startMs) / range) * 100;
+      var m = document.createElement('div');
+      m.className = 'timeline-marker join';
+      m.style.left = pct + '%';
+      m.title = rec.participantName + ': ' + rec.jl.label + ' ' + new Date(rec.time).toISOString();
+      m.dataset.view = 'participant';
+      m.dataset.logIdx = rec.logIdx;
+      m.dataset.participantName = rec.participantName;
+      markersEl.appendChild(m);
+    });
+    state.leaveEvents.slice(0, 15).forEach(function (rec) {
+      var pct = ((rec.time - state.startMs) / range) * 100;
+      var m = document.createElement('div');
+      m.className = 'timeline-marker leave';
+      m.style.left = pct + '%';
+      m.title = rec.participantName + ': ' + rec.jl.label;
+      m.dataset.view = 'participant';
+      m.dataset.logIdx = rec.logIdx;
+      markersEl.appendChild(m);
+    });
+    var strip = document.getElementById('participantStrip');
+    strip.innerHTML = '';
+    state.participants.forEach(function (p) {
+      var chip = document.createElement('div');
+      chip.className = 'participant-chip';
+      chip.textContent = p.name;
+      chip.dataset.logIdx = p.logIdx;
+      chip.dataset.view = 'participant';
+      chip.dataset.participantName = p.name;
+      strip.appendChild(chip);
+    });
+    [startM, endM].forEach(function (el) {
+      el.addEventListener('click', function () { openPanel('meeting', {}); });
+    });
+    markersEl.querySelectorAll('.timeline-marker.join, .timeline-marker.leave').forEach(function (el) {
+      el.addEventListener('click', function () {
+        openPanel('participant', { logIdx: parseInt(el.dataset.logIdx, 10), participantName: el.dataset.participantName });
+      });
+    });
+    strip.querySelectorAll('.participant-chip').forEach(function (el) {
+      el.addEventListener('click', function () {
+        openPanel('participant', { logIdx: parseInt(el.dataset.logIdx, 10), participantName: el.dataset.participantName });
+      });
+    });
+  }
+
+  function openPanel(view, data) {
+    var panel = document.getElementById('panel');
+    var bread = document.getElementById('breadcrumb');
+    var content = document.getElementById('panelContent');
+    panel.classList.add('visible');
+    if (view === 'meeting') {
+      bread.innerHTML = '<span data-view="meeting" style="cursor:pointer">Meeting</span>';
+      content.innerHTML = '<h3>Meeting summary</h3>';
+      content.innerHTML += '<p class="meta">Start: ' + new Date(state.startMs).toISOString() + '</p>';
+      content.innerHTML += '<p class="meta">End: ' + new Date(state.endMs).toISOString() + '</p>';
+      content.innerHTML += '<h4 style="margin:12px 0 6px">Participants</h4><ul id="panelParticipantList"></ul>';
+      state.participants.forEach(function (p) {
+        var li = document.createElement('li');
+        li.textContent = p.name + ' (from ' + new Date(p.start).toISOString().slice(11, 19) + ')';
+        li.dataset.logIdx = p.logIdx;
+        li.dataset.participantName = p.name;
+        document.getElementById('panelParticipantList').appendChild(li);
+      });
+      content.querySelectorAll('#panelParticipantList li').forEach(function (li) {
+        li.addEventListener('click', function () {
+          openPanel('participant', { logIdx: parseInt(li.dataset.logIdx, 10), participantName: li.dataset.participantName });
+        });
+      });
+      bread.querySelector('[data-view="meeting"]').addEventListener('click', function () { openPanel('meeting', {}); });
+    } else if (view === 'participant') {
+      var logIdx = data.logIdx;
+      var name = data.participantName;
+      var p = state.participants[logIdx];
+      bread.innerHTML = '<span data-view="meeting" style="cursor:pointer">Meeting</span> &rarr; <span>' + name.replace(/</g, '&lt;') + '</span>';
+      content.innerHTML = '<h3>' + name.replace(/</g, '&lt;') + '</h3>';
+      content.innerHTML += '<p class="meta">Start: ' + new Date(p.start).toISOString() + ' &middot; End: ' + new Date(p.end).toISOString() + '</p>';
+      content.innerHTML += '<h4 style="margin:12px 0 6px">Event categories (click to see events)</h4><ul id="panelEventGroups"></ul>';
+      bread.querySelector('[data-view="meeting"]').addEventListener('click', function () { openPanel('meeting', {}); });
+      var byType = {};
+      p.events.forEach(function (ev) {
+        var type = ev.event || 'other';
+        if (!byType[type]) byType[type] = [];
+        byType[type].push(ev);
+      });
+      Object.keys(byType).sort().forEach(function (type) {
+        var li = document.createElement('li');
+        li.textContent = type + ' (' + byType[type].length + ')';
+        li.dataset.type = type;
+        li.dataset.logIdx = logIdx;
+        document.getElementById('panelEventGroups').appendChild(li);
+      });
+      content.querySelectorAll('#panelEventGroups li').forEach(function (li) {
+        li.addEventListener('click', function () {
+          openPanel('eventList', { logIdx: parseInt(li.dataset.logIdx, 10), participantName: name, eventType: li.dataset.type });
+        });
+      });
+    } else if (view === 'eventList') {
+      var logIdx = data.logIdx;
+      var eventType = data.eventType;
+      var participantName = data.participantName;
+      var p = state.participants[logIdx];
+      var events = (p && p.events ? p.events : []).filter(function (e) { return (e.event || '') === eventType; });
+      var name = participantName || (p && p.name) || '';
+      bread.innerHTML = '<span data-view="meeting" style="cursor:pointer">Meeting</span> &rarr; <span data-view="participant" data-log-idx="' + logIdx + '" data-name="' + String(name).replace(/"/g, '&quot;') + '" style="cursor:pointer">' + String(name).replace(/</g, '&lt;') + '</span> &rarr; <span>' + eventType + '</span>';
+      content.innerHTML = '<h3>' + eventType + '</h3><p class="meta">' + events.length + ' event(s)</p><div id="panelEventRows"></div>';
+      events.slice(0, 100).forEach(function (ev, i) {
+        var row = document.createElement('div');
+        row.className = 'event-row';
+        var ts = ev.timestamp ? ev.timestamp.slice(0, 23) : (ev.timestampMs ? new Date(ev.timestampMs).toISOString().slice(0, 23) : '');
+        row.innerHTML = '<span class="ts">' + ts + '</span> ' + (ev.event || '') + (ev.data && ev.data.state ? ' ' + ev.data.state : '');
+        row.dataset.logIdx = logIdx;
+        row.dataset.eventType = eventType;
+        row.dataset.eventIndex = i;
+        row.dataset.ev = JSON.stringify(ev);
+        document.getElementById('panelEventRows').appendChild(row);
+      });
+      content.querySelectorAll('#panelEventRows .event-row').forEach(function (row) {
+        row.addEventListener('click', function () {
+          var ev = JSON.parse(row.dataset.ev);
+          openPanel('eventDetail', { ev: ev });
+        });
+      });
+      bread.querySelector('[data-view="meeting"]').addEventListener('click', function () { openPanel('meeting', {}); });
+      var bcParticipant = bread.querySelector('[data-view="participant"]');
+      if (bcParticipant) {
+        bcParticipant.addEventListener('click', function () {
+          openPanel('participant', { logIdx: parseInt(bcParticipant.dataset.logIdx, 10), participantName: bcParticipant.dataset.name || name });
+        });
+      }
+    } else if (view === 'eventDetail') {
+      var ev = data.ev;
+      bread.innerHTML = '<span data-view="meeting" style="cursor:pointer">Meeting</span> &rarr; <span>Event detail</span>';
+      content.innerHTML = '<h3>Event</h3><p class="meta">' + (ev.timestamp || '') + ' &middot; ' + (ev.event || '') + '</p><pre>' + JSON.stringify(ev, null, 2).replace(/</g, '&lt;') + '</pre>';
+      bread.querySelector('[data-view="meeting"]').addEventListener('click', function () { openPanel('meeting', {}); });
+    }
+  }
+
+  document.getElementById('file').addEventListener('change', function () {
+    var files = this.files;
+    if (!files || files.length === 0) return;
+    var toLoad = Math.min(MAX_FILES, files.length);
+    logs = [];
+    var loaded = 0;
+    for (var i = 0; i < toLoad; i++) {
+      var f = files[i];
+      var reader = new FileReader();
+      reader.onload = (function (idx) {
+        return function (e) {
+          try {
+            var log = parseLog(e.target.result);
+            logs[idx] = log;
+            loaded++;
+            if (loaded === toLoad) renderCondensed();
+          } catch (err) {
+            console.error(err);
+            loaded++;
+            if (loaded === toLoad) renderCondensed();
+          }
+        };
+      })(i);
+      reader.readAsText(f);
+    }
+    this.value = '';
+  });
+
+  document.getElementById('panelClose').addEventListener('click', function () {
+    document.getElementById('panel').classList.remove('visible');
+  });
+})();
+  </script>
+</body>
+</html>

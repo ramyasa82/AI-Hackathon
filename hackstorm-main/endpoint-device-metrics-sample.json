@@ -1,0 +1,117 @@
+{
+  "generatedAt": "2026-03-03T15:25:47Z",
+  "agents": [
+    {
+      "id": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "name": "JVILLAF2-M-7WD2",
+      "computerName": "JVILLAF2-M-7WD2",
+      "locationName": "Luton, England, UK"
+    }
+  ],
+  "metrics": [
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_NET_LATENCY",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,4,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,27.5,\n1772550960,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,27.5,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,26.0,\n1772551080,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,24.0,\n1772551140,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,23.0,\n1772551200,5,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,28.0,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,28.0,\n1772551320,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,25.0,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,25.0,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,23.0,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_NET_LOSS",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,4,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772550960,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551080,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551140,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551200,5,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551320,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,0.0,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_NET_JITTER",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,4,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,2.0,\n1772550960,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,6.5,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,5.0,\n1772551080,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,3.0,\n1772551140,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,2.0,\n1772551200,5,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,1.8,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,4.0,\n1772551320,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,2.0,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,2.0,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,1.0,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_HTTP_AVAILABILITY",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,3,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,66.66666666666667,\n1772550960,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551080,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551140,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551200,3,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551320,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,100.0,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_HTTP_RESPONSE_TIME",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,332.5,\n1772550960,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,151.0,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,153.0,\n1772551080,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,149.0,\n1772551140,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,166.0,\n1772551200,3,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,333.0,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,180.0,\n1772551320,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,146.0,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,166.0,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,171.0,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_TEST_APPLICATION_SCORE",
+      "response": {
+        "csv": "r,n,EYEBROW_MACHINE_ID,v,m\n1772550900,2,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,99.5977554321289,\n1772550960,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,99.57733917236328,\n1772551020,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,\n1772551080,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,99.57781219482422,\n1772551140,3,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,\n1772551200,3,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,99.57317352294922,\n1772551260,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,\n1772551320,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,99.57630157470703,\n1772551380,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,\n1772551440,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,\n1772551500,1,0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3,,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_GATEWAY_WIRELESS_RSSI",
+      "response": {
+        "names": {
+          "aggregatesMap": {
+            "ENDPOINT_AGENT_SSID": {
+              "ssid_blizzard": "Blizzard@Home",
+              "ssid_coffice": "Coffice",
+              "ssid_office": "Office"
+            }
+          }
+        },
+        "csv": "r,n,ENDPOINT_AGENT_SSID,v,m\n1772519700,2,ssid_coffice,-75.5,\n1772519700,2,ssid_office,-47.0,\n1772551500,2,ssid_blizzard,-67.4,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_GATEWAY_WIRELESS_SIGNAL_QUALITY",
+      "response": {
+        "names": {
+          "aggregatesMap": {
+            "ENDPOINT_AGENT_SSID": {
+              "ssid_blizzard": "Blizzard@Home",
+              "ssid_office": "Office"
+            }
+          }
+        },
+        "csv": "r,n,ENDPOINT_AGENT_SSID,v,m\n1772519700,2,ssid_office,100.0,\n1772551500,2,ssid_blizzard,64.0,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_GATEWAY_WIRELESS_CHANNEL_SWAP_EVENTS",
+      "response": {
+        "names": {
+          "aggregatesMap": {
+            "ENDPOINT_AGENT_SSID": {
+              "ssid_blizzard": "Blizzard@Home",
+              "ssid_office": "Office"
+            }
+          }
+        },
+        "csv": "r,n,ENDPOINT_AGENT_SSID,v,m\n1772519700,2,ssid_office,0.0,\n1772551500,2,ssid_blizzard,0.0,"
+      }
+    },
+    {
+      "agentId": "0bc0fb16-97f6-40ef-81dc-8a1b55d0f7c3",
+      "metricId": "ENDPOINT_GATEWAY_COMBINED_TRANSMISSION_RATE",
+      "response": {
+        "names": {
+          "aggregatesMap": {
+            "ENDPOINT_AGENT_SSID": {
+              "ssid_blizzard": "Blizzard@Home",
+              "ssid_coffice": "Coffice",
+              "ssid_office": "Office"
+            }
+          }
+        },
+        "csv": "r,n,ENDPOINT_AGENT_SSID,v,m\n1772519700,2,ssid_coffice,116.5,\n1772519700,2,ssid_office,650.0,\n1772551500,2,ssid_blizzard,83.0,"
+      }
+    }
+  ]
+}

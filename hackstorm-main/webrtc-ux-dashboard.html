@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebRTC User Experience Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --text: #e6edf3;
+      --muted: #9aa7b6;
+      --accent: #58a6ff;
+      --good: #3fb950;
+      --warn: #d29922;
+      --bad: #f85149;
+      --border: #2d3744;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .container {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .header h1 { font-size: 24px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+    #fileInput { display: none; }
+    .chip {
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .section-title {
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .grid {
+      display: grid;
+      gap: 10px;
+    }
+    .grid.kpi { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .metric-label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .metric-value { font-size: 22px; font-weight: 700; }
+    .metric-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .score.good { color: var(--good); }
+    .score.warn { color: var(--warn); }
+    .score.bad { color: var(--bad); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 8px 0;
+    }
+    .inline-actions { display: flex; gap: 8px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.good { color: var(--good); border-color: rgba(63,185,80,0.45); }
+    .pill.warn { color: var(--warn); border-color: rgba(210,153,34,0.45); }
+    .pill.bad { color: var(--bad); border-color: rgba(248,81,73,0.45); }
+    .detail-layout {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
+    .nav-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .trend-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      margin-top: 10px;
+    }
+    .trend-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .trend-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .trend-canvas {
+      width: 100%;
+      height: 130px;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .tiny { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>WebRTC User Experience Dashboard</h1>
+        <div class="sub">Load one or more meeting log JSON files to analyze call quality, network and WebRTC health.</div>
+      </div>
+      <div class="chip" id="loadedCount">0 files loaded</div>
+    </div>
+
+    <div class="toolbar">
+      <label class="btn primary" for="fileInput">Select Meeting Log Files</label>
+      <input id="fileInput" type="file" multiple accept=".json,application/json" />
+      <button id="clearBtn" class="btn ghost" type="button">Clear Data</button>
+      <span class="tiny" id="lastUpdate">No data loaded</span>
+    </div>
+
+    <div id="mainDashboard">
+      <div class="panel">
+        <h2 class="section-title">Calls Summary</h2>
+        <div id="summaryKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Call Quality Summary (Video / Audio)</h2>
+        <div id="qualityKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Network Metrics (Latency / Packet Loss / Jitter)</h2>
+        <div id="networkKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">WebRTC Metrics (ICE / Failures / Bandwidth)</h2>
+        <div id="webrtcKPIs" class="grid kpi"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">User Dashboards</h2>
+        <div id="usersTableWrap"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="section-title">Meeting Dashboards</h2>
+        <div id="meetingsTableWrap"></div>
+      </div>
+    </div>
+
+    <div id="detailDashboard" style="display:none;"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var loadedLogs = [];
+      var lastAggregated = null;
+
+      function fmtNumber(value, digits) {
+        if (value == null || isNaN(value)) return '—';
+        return Number(value).toFixed(digits == null ? 2 : digits);
+      }
+
+      function fmtMs(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' ms';
+      }
+
+      function fmtPct(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 2) + '%';
+      }
+
+      function fmtKbps(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' kbps';
+      }
+
+      function fmtSeconds(value) {
+        if (value == null || isNaN(value)) return '—';
+        return fmtNumber(value, 1) + ' s';
+      }
+
+      function toTimestamp(event) {
+        if (event && event.timestampMs != null) return Number(event.timestampMs);
+        if (event && event.timestamp) {
+          var parsed = new Date(event.timestamp).getTime();
+          return isNaN(parsed) ? null : parsed;
+        }
+        return null;
+      }
+
+      function avg(values) {
+        var list = values.filter(function (v) { return v != null && !isNaN(v); });
+        if (!list.length) return null;
+        return list.reduce(function (a, b) { return a + b; }, 0) / list.length;
+      }
+
+      function percentile(values, p) {
+        var list = values.filter(function (v) { return v != null && !isNaN(v); }).sort(function (a, b) { return a - b; });
+        if (!list.length) return null;
+        var idx = Math.min(list.length - 1, Math.max(0, Math.floor((p / 100) * list.length)));
+        return list[idx];
+      }
+
+      function scoreClass(score) {
+        if (score == null || isNaN(score)) return '';
+        if (score >= 80) return 'good';
+        if (score >= 60) return 'warn';
+        return 'bad';
+      }
+
+      function createCard(label, value, sub, className) {
+        var div = document.createElement('div');
+        div.className = 'card';
+
+        var l = document.createElement('div');
+        l.className = 'metric-label';
+        l.textContent = label;
+
+        var v = document.createElement('div');
+        v.className = 'metric-value' + (className ? ' ' + className : '');
+        v.textContent = value;
+
+        var s = document.createElement('div');
+        s.className = 'metric-sub';
+        s.textContent = sub || '';
+
+        div.appendChild(l);
+        div.appendChild(v);
+        div.appendChild(s);
+        return div;
+      }
+
+      function drawTrendChart(canvas, points, color, valueFormatter) {
+        if (!canvas) return;
+        var dpr = window.devicePixelRatio || 1;
+        var width = Math.max(300, canvas.clientWidth || 300);
+        var height = Math.max(130, canvas.clientHeight || 130);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+
+        var ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        if (!points || !points.length) {
+          ctx.fillStyle = '#9aa7b6';
+          ctx.font = '12px Inter, system-ui, sans-serif';
+          ctx.fillText('No trend data', 10, 22);
+          return;
+        }
+
+        var sorted = points.slice().sort(function (a, b) { return a.t - b.t; });
+        var values = sorted.map(function (p) { return p.v; }).filter(function (v) { return v != null && !isNaN(v); });
+        if (!values.length) {
+          ctx.fillStyle = '#9aa7b6';
+          ctx.font = '12px Inter, system-ui, sans-serif';
+          ctx.fillText('No trend data', 10, 22);
+          return;
+        }
+
+        var minT = sorted[0].t;
+        var maxT = sorted[sorted.length - 1].t;
+        if (minT === maxT) maxT = minT + 1;
+
+        var minV = Math.min.apply(null, values);
+        var maxV = Math.max.apply(null, values);
+        if (minV === maxV) maxV = minV + 1;
+
+        var pad = { top: 10, right: 10, bottom: 24, left: 44 };
+        var plotW = width - pad.left - pad.right;
+        var plotH = height - pad.top - pad.bottom;
+
+        ctx.strokeStyle = '#2d3744';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top);
+        ctx.lineTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#9aa7b6';
+        ctx.font = '10px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(valueFormatter(maxV), pad.left - 4, pad.top + 8);
+        ctx.fillText(valueFormatter(minV), pad.left - 4, pad.top + plotH);
+
+        ctx.strokeStyle = color || '#58a6ff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        var started = false;
+        sorted.forEach(function (p) {
+          if (p.v == null || isNaN(p.v)) return;
+          var x = pad.left + ((p.t - minT) / (maxT - minT)) * plotW;
+          var y = pad.top + (1 - ((p.v - minV) / (maxV - minV))) * plotH;
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+
+        var firstTime = new Date(minT).toLocaleTimeString();
+        var lastTime = new Date(maxT).toLocaleTimeString();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#9aa7b6';
+        ctx.fillText(firstTime, pad.left, height - 8);
+        ctx.textAlign = 'right';
+        ctx.fillText(lastTime, width - pad.right, height - 8);
+      }
+
+      function extractLogTrendPoints(log) {
+        var events = Array.isArray(log.events) ? log.events : [];
+        var samples = [];
+
+        events.forEach(function (ev) {
+          if (ev.event !== 'stats_summary' || !ev.data || !ev.data.summary) return;
+          var t = toTimestamp(ev);
+          if (t == null) return;
+          samples.push({ t: t, summary: ev.data.summary });
+        });
+
+        samples.sort(function (a, b) { return a.t - b.t; });
+
+        var out = [];
+        var prevTotalPackets = null;
+        var prevLostPackets = null;
+
+        samples.forEach(function (sample) {
+          var s = sample.summary || {};
+          var inbound = Array.isArray(s.inbound) ? s.inbound : [];
+          var outbound = Array.isArray(s.outbound) ? s.outbound : [];
+          var pairs = Array.isArray(s.candidatePairs) ? s.candidatePairs : [];
+
+          var latencyVals = [];
+          var jitterVals = [];
+          var packetsReceived = 0;
+          var packetsSent = 0;
+          var packetsLost = 0;
+
+          inbound.forEach(function (r) {
+            if (r.roundTripTime != null) latencyVals.push(Number(r.roundTripTime) * 1000);
+            if (r.jitter != null) jitterVals.push(Number(r.jitter) * 1000);
+            if (r.packetsReceived != null) packetsReceived += Number(r.packetsReceived) || 0;
+            if (r.packetsLost != null) packetsLost += Number(r.packetsLost) || 0;
+          });
+          outbound.forEach(function (r) {
+            if (r.packetsSent != null) packetsSent += Number(r.packetsSent) || 0;
+            if (r.packetsLost != null) packetsLost += Number(r.packetsLost) || 0;
+          });
+          if (!latencyVals.length) {
+            pairs.forEach(function (p) {
+              if (p.currentRoundTripTime != null) latencyVals.push(Number(p.currentRoundTripTime) * 1000);
+            });
+          }
+
+          var latency = avg(latencyVals);
+          var jitter = avg(jitterVals);
+
+          var totalPackets = packetsReceived + packetsSent + packetsLost;
+          var lossPct = null;
+          if (prevTotalPackets != null && prevLostPackets != null) {
+            var dTotal = totalPackets - prevTotalPackets;
+            var dLost = packetsLost - prevLostPackets;
+            if (dTotal > 0 && dLost >= 0) lossPct = (dLost / dTotal) * 100;
+          }
+          prevTotalPackets = totalPackets;
+          prevLostPackets = packetsLost;
+
+          out.push({ t: sample.t, latency: latency, jitter: jitter, lossPct: lossPct });
+        });
+
+        return out;
+      }
+
+      function buildTrendSeries(items) {
+        var latency = [];
+        var jitter = [];
+        var loss = [];
+
+        items.forEach(function (item) {
+          var points = extractLogTrendPoints(item.raw);
+          points.forEach(function (p) {
+            if (p.latency != null && !isNaN(p.latency)) latency.push({ t: p.t, v: p.latency });
+            if (p.jitter != null && !isNaN(p.jitter)) jitter.push({ t: p.t, v: p.jitter });
+            if (p.lossPct != null && !isNaN(p.lossPct)) loss.push({ t: p.t, v: p.lossPct });
+          });
+        });
+
+        latency.sort(function (a, b) { return a.t - b.t; });
+        jitter.sort(function (a, b) { return a.t - b.t; });
+        loss.sort(function (a, b) { return a.t - b.t; });
+
+        return { latency: latency, jitter: jitter, loss: loss };
+      }
+
+      function pickMeetingId(log) {
+        if (log.meetingCorrelationId) return log.meetingCorrelationId;
+        if (log.url) {
+          try {
+            var u = new URL(log.url);
+            return u.pathname && u.pathname !== '/' ? u.pathname.replace(/^\//, '') : u.hostname;
+          } catch (e) {
+            return log.url;
+          }
+        }
+        return 'unknown-meeting';
+      }
+
+      function pickUserId(log) {
+        return log.participantName || ('session:' + (log.sessionId || 'unknown'));
+      }
+
+      function computeLogMetrics(log) {
+        var events = Array.isArray(log.events) ? log.events : [];
+        var ts = events.map(toTimestamp).filter(function (v) { return v != null; });
+        var startMs = ts.length ? Math.min.apply(null, ts) : null;
+        var endMs = ts.length ? Math.max.apply(null, ts) : null;
+
+        var connCreated = 0;
+        var connFailed = 0;
+        var connConnected = 0;
+        var iceFailed = 0;
+        var iceLocal = 0;
+        var iceRemote = 0;
+
+        var statsSamples = [];
+
+        events.forEach(function (ev) {
+          var e = ev.event;
+          if (e === 'connection_created') connCreated += 1;
+          if (e === 'ice_candidate_local') iceLocal += 1;
+          if (e === 'ice_candidate_remote') iceRemote += 1;
+
+          if (e === 'connection_state' && ev.data && ev.data.state === 'failed') connFailed += 1;
+          if (e === 'connection_state' && ev.data && ev.data.state === 'connected') connConnected += 1;
+          if (e === 'ice_connection_state' && ev.data && ev.data.state === 'failed') iceFailed += 1;
+
+          if (e === 'stats_summary' && ev.data && ev.data.summary) {
+            statsSamples.push({
+              t: toTimestamp(ev),
+              summary: ev.data.summary,
+            });
+          }
+        });
+
+        statsSamples.sort(function (a, b) { return (a.t || 0) - (b.t || 0); });
+
+        var latency = [];
+        var jitter = [];
+        var videoFps = [];
+        var videoHeights = [];
+
+        var packetRecv = 0;
+        var packetSent = 0;
+        var packetLost = 0;
+
+        var availableOutBits = [];
+        var availableInBits = [];
+
+        var bytesInSeries = [];
+        var bytesOutSeries = [];
+
+        statsSamples.forEach(function (sample) {
+          var s = sample.summary || {};
+          var inbound = Array.isArray(s.inbound) ? s.inbound : [];
+          var outbound = Array.isArray(s.outbound) ? s.outbound : [];
+          var pairs = Array.isArray(s.candidatePairs) ? s.candidatePairs : [];
+
+          var totalInBytes = 0;
+          var totalOutBytes = 0;
+
+          inbound.forEach(function (r) {
+            if (r.bytesReceived != null) totalInBytes += Number(r.bytesReceived) || 0;
+            if (r.packetsReceived != null) packetRecv += Number(r.packetsReceived) || 0;
+            if (r.packetsLost != null) packetLost += Number(r.packetsLost) || 0;
+
+            var kind = r.kind || r.mediaType;
+            if (kind === 'video') {
+              if (r.framesPerSecond != null) videoFps.push(Number(r.framesPerSecond));
+              if (r.frameHeight != null) videoHeights.push(Number(r.frameHeight));
+            }
+
+            if (r.roundTripTime != null) latency.push(Number(r.roundTripTime) * 1000);
+            if (r.jitter != null) jitter.push(Number(r.jitter) * 1000);
+          });
+
+          outbound.forEach(function (r) {
+            if (r.bytesSent != null) totalOutBytes += Number(r.bytesSent) || 0;
+            if (r.packetsSent != null) packetSent += Number(r.packetsSent) || 0;
+            if (r.packetsLost != null) packetLost += Number(r.packetsLost) || 0;
+
+            var kind = r.kind || r.mediaType;
+            if (kind === 'video') {
+              if (r.framesPerSecond != null) videoFps.push(Number(r.framesPerSecond));
+              if (r.frameHeight != null) videoHeights.push(Number(r.frameHeight));
+            }
+          });
+
+          pairs.forEach(function (p) {
+            if (latency.length === 0 && p.currentRoundTripTime != null) latency.push(Number(p.currentRoundTripTime) * 1000);
+            if (p.availableOutgoingBitrate != null) availableOutBits.push(Number(p.availableOutgoingBitrate));
+            if (p.availableIncomingBitrate != null) availableInBits.push(Number(p.availableIncomingBitrate));
+          });
+
+          if (sample.t != null) {
+            bytesInSeries.push({ t: sample.t, v: totalInBytes });
+            bytesOutSeries.push({ t: sample.t, v: totalOutBytes });
+          }
+        });
+
+        function bandwidthFromSeries(series) {
+          var rates = [];
+          for (var i = 1; i < series.length; i += 1) {
+            var dt = (series[i].t - series[i - 1].t) / 1000;
+            var dv = series[i].v - series[i - 1].v;
+            if (dt > 0 && dv >= 0) {
+              rates.push((dv * 8) / 1000 / dt);
+            }
+          }
+          return avg(rates);
+        }
+
+        var latencyAvg = avg(latency);
+        var jitterAvg = avg(jitter);
+        var lossPct = (packetRecv + packetSent + packetLost) > 0
+          ? (packetLost / (packetRecv + packetSent + packetLost)) * 100
+          : null;
+
+        var bandwidthInKbps = bandwidthFromSeries(bytesInSeries);
+        var bandwidthOutKbps = bandwidthFromSeries(bytesOutSeries);
+
+        var avgVideoFps = avg(videoFps);
+        var avgVideoHeight = avg(videoHeights);
+
+        var videoScore = null;
+        if (avgVideoFps != null || lossPct != null || jitterAvg != null) {
+          videoScore = 100;
+          if (avgVideoFps != null) {
+            if (avgVideoFps < 8) videoScore -= 40;
+            else if (avgVideoFps < 15) videoScore -= 25;
+            else if (avgVideoFps < 24) videoScore -= 10;
+          }
+          if (lossPct != null) {
+            if (lossPct > 8) videoScore -= 35;
+            else if (lossPct > 3) videoScore -= 20;
+            else if (lossPct > 1) videoScore -= 8;
+          }
+          if (jitterAvg != null) {
+            if (jitterAvg > 80) videoScore -= 25;
+            else if (jitterAvg > 40) videoScore -= 12;
+          }
+          videoScore = Math.max(0, Math.min(100, videoScore));
+        }
+
+        var audioScore = null;
+        if (lossPct != null || jitterAvg != null || latencyAvg != null) {
+          audioScore = 100;
+          if (lossPct != null) {
+            if (lossPct > 5) audioScore -= 40;
+            else if (lossPct > 2) audioScore -= 25;
+            else if (lossPct > 1) audioScore -= 10;
+          }
+          if (jitterAvg != null) {
+            if (jitterAvg > 50) audioScore -= 25;
+            else if (jitterAvg > 25) audioScore -= 12;
+          }
+          if (latencyAvg != null) {
+            if (latencyAvg > 250) audioScore -= 25;
+            else if (latencyAvg > 150) audioScore -= 12;
+          }
+          audioScore = Math.max(0, Math.min(100, audioScore));
+        }
+
+        return {
+          startMs: startMs,
+          endMs: endMs,
+          durationSec: startMs != null && endMs != null ? (endMs - startMs) / 1000 : null,
+          eventCount: events.length,
+          connCreated: connCreated,
+          connFailed: connFailed,
+          connConnected: connConnected,
+          iceFailed: iceFailed,
+          iceLocal: iceLocal,
+          iceRemote: iceRemote,
+          latencyAvg: latencyAvg,
+          latencyP95: percentile(latency, 95),
+          jitterAvg: jitterAvg,
+          lossPct: lossPct,
+          avgVideoFps: avgVideoFps,
+          avgVideoHeight: avgVideoHeight,
+          bandwidthInKbps: bandwidthInKbps,
+          bandwidthOutKbps: bandwidthOutKbps,
+          availableOutAvgKbps: avg(availableOutBits) != null ? avg(availableOutBits) / 1000 : null,
+          availableInAvgKbps: avg(availableInBits) != null ? avg(availableInBits) / 1000 : null,
+          videoScore: videoScore,
+          audioScore: audioScore,
+        };
+      }
+
+      function parseLogObject(jsonObj, fileName) {
+        var events = Array.isArray(jsonObj.events) ? jsonObj.events : (Array.isArray(jsonObj) ? jsonObj : []);
+        return {
+          fileName: fileName,
+          sessionId: jsonObj.sessionId || null,
+          participantName: jsonObj.participantName || null,
+          meetingCorrelationId: jsonObj.meetingCorrelationId || null,
+          url: jsonObj.url || null,
+          exportedAt: jsonObj.exportedAt || null,
+          events: events,
+        };
+      }
+
+      function aggregate(logs) {
+        var enriched = logs.map(function (log) {
+          var metrics = computeLogMetrics(log);
+          return {
+            raw: log,
+            metrics: metrics,
+            userId: pickUserId(log),
+            meetingId: pickMeetingId(log),
+          };
+        });
+
+        var users = {};
+        var meetings = {};
+
+        enriched.forEach(function (x) {
+          if (!users[x.userId]) users[x.userId] = [];
+          users[x.userId].push(x);
+
+          if (!meetings[x.meetingId]) meetings[x.meetingId] = [];
+          meetings[x.meetingId].push(x);
+        });
+
+        return {
+          logs: enriched,
+          users: users,
+          meetings: meetings,
+        };
+      }
+
+      function flattenMetrics(items) {
+        var metrics = items.map(function (i) { return i.metrics; });
+
+        function sum(fn) {
+          return metrics.reduce(function (acc, m) { return acc + (fn(m) || 0); }, 0);
+        }
+
+        function avgField(name) {
+          return avg(metrics.map(function (m) { return m[name]; }));
+        }
+
+        return {
+          calls: items.length,
+          totalEvents: sum(function (m) { return m.eventCount; }),
+          totalDurationSec: sum(function (m) { return m.durationSec; }),
+          connCreated: sum(function (m) { return m.connCreated; }),
+          connFailed: sum(function (m) { return m.connFailed; }),
+          connConnected: sum(function (m) { return m.connConnected; }),
+          iceFailed: sum(function (m) { return m.iceFailed; }),
+          iceLocal: sum(function (m) { return m.iceLocal; }),
+          iceRemote: sum(function (m) { return m.iceRemote; }),
+          latencyAvg: avgField('latencyAvg'),
+          latencyP95: avgField('latencyP95'),
+          jitterAvg: avgField('jitterAvg'),
+          lossPct: avgField('lossPct'),
+          videoScore: avgField('videoScore'),
+          audioScore: avgField('audioScore'),
+          avgVideoFps: avgField('avgVideoFps'),
+          avgVideoHeight: avgField('avgVideoHeight'),
+          bandwidthInKbps: avgField('bandwidthInKbps'),
+          bandwidthOutKbps: avgField('bandwidthOutKbps'),
+          availableInAvgKbps: avgField('availableInAvgKbps'),
+          availableOutAvgKbps: avgField('availableOutAvgKbps'),
+        };
+      }
+
+      function renderMain(aggregated) {
+        var allSummary = flattenMetrics(aggregated.logs);
+
+        renderSummaryKPIs(allSummary, aggregated);
+        renderQualityKPIs(allSummary);
+        renderNetworkKPIs(allSummary);
+        renderWebrtcKPIs(allSummary);
+        renderUsersTable(aggregated);
+        renderMeetingsTable(aggregated);
+      }
+
+      function renderSummaryKPIs(summary, aggregated) {
+        var target = document.getElementById('summaryKPIs');
+        target.innerHTML = '';
+
+        target.appendChild(createCard('Calls (logs loaded)', String(summary.calls), 'Each loaded file is one captured call session.'));
+        target.appendChild(createCard('Unique users', String(Object.keys(aggregated.users).length), 'Participant name or session identifier.'));
+        target.appendChild(createCard('Unique meetings', String(Object.keys(aggregated.meetings).length), 'By meeting correlation ID or URL path.'));
+        target.appendChild(createCard('Total duration', fmtSeconds(summary.totalDurationSec), 'Sum of visible call durations.'));
+        target.appendChild(createCard('Total events', String(summary.totalEvents), 'All WebRTC events across selected logs.'));
+      }
+
+      function renderQualityKPIs(summary) {
+        var target = document.getElementById('qualityKPIs');
+        target.innerHTML = '';
+
+        var videoScore = summary.videoScore;
+        var audioScore = summary.audioScore;
+
+        target.appendChild(createCard('Video quality score', videoScore == null ? '—' : fmtNumber(videoScore, 0) + '/100', 'Derived from FPS, packet loss and jitter.', 'score ' + scoreClass(videoScore)));
+        target.appendChild(createCard('Audio quality score', audioScore == null ? '—' : fmtNumber(audioScore, 0) + '/100', 'Derived from latency, packet loss and jitter.', 'score ' + scoreClass(audioScore)));
+        target.appendChild(createCard('Average video FPS', fmtNumber(summary.avgVideoFps, 1), 'Across outbound/inbound video streams.'));
+        target.appendChild(createCard('Average video height', summary.avgVideoHeight == null ? '—' : fmtNumber(summary.avgVideoHeight, 0) + ' px', 'Observed decoded/sent resolution proxy.'));
+      }
+
+      function renderNetworkKPIs(summary) {
+        var target = document.getElementById('networkKPIs');
+        target.innerHTML = '';
+
+        target.appendChild(createCard('Average latency (RTT)', fmtMs(summary.latencyAvg), 'Round-trip latency from stats summaries.'));
+        target.appendChild(createCard('95th percentile latency', fmtMs(summary.latencyP95), 'High-latency experience indicator.'));
+        target.appendChild(createCard('Average packet loss', fmtPct(summary.lossPct), 'Computed from packets sent/received/lost.'));
+        target.appendChild(createCard('Average jitter', fmtMs(summary.jitterAvg), 'Variation in packet arrival times.'));
+      }
+
+      function renderWebrtcKPIs(summary) {
+        var target = document.getElementById('webrtcKPIs');
+        target.innerHTML = '';
+
+        target.appendChild(createCard('Connections created', String(summary.connCreated), 'RTCPeerConnection instances observed.'));
+        target.appendChild(createCard('Connection failures', String(summary.connFailed), 'connection_state = failed.'));
+        target.appendChild(createCard('ICE failures', String(summary.iceFailed), 'ice_connection_state = failed.'));
+        target.appendChild(createCard('ICE candidates (local / remote)', summary.iceLocal + ' / ' + summary.iceRemote, 'Candidate gathering and remote candidates.'));
+        target.appendChild(createCard('Bandwidth (in / out)', fmtKbps(summary.bandwidthInKbps) + ' / ' + fmtKbps(summary.bandwidthOutKbps), 'Estimated from bytes deltas over time.'));
+        target.appendChild(createCard('Available bitrate (in / out)', fmtKbps(summary.availableInAvgKbps) + ' / ' + fmtKbps(summary.availableOutAvgKbps), 'From ICE candidate pair stats (if present).'));
+      }
+
+      function buildTable(headers, rows) {
+        if (!rows.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'No data available.';
+          return empty;
+        }
+
+        var table = document.createElement('table');
+        var thead = document.createElement('thead');
+        var trh = document.createElement('tr');
+        headers.forEach(function (h) {
+          var th = document.createElement('th');
+          th.textContent = h;
+          trh.appendChild(th);
+        });
+        thead.appendChild(trh);
+        table.appendChild(thead);
+
+        var tbody = document.createElement('tbody');
+        rows.forEach(function (cells) {
+          var tr = document.createElement('tr');
+          cells.forEach(function (cell) {
+            var td = document.createElement('td');
+            if (cell instanceof Node) td.appendChild(cell);
+            else td.textContent = String(cell == null ? '' : cell);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      function statusPill(score) {
+        var span = document.createElement('span');
+        var cls = scoreClass(score) || 'warn';
+        span.className = 'pill ' + cls;
+        span.textContent = score == null ? 'No score' : (cls === 'good' ? 'Good' : (cls === 'warn' ? 'Fair' : 'Poor'));
+        return span;
+      }
+
+      function renderUsersTable(aggregated) {
+        var wrap = document.getElementById('usersTableWrap');
+        wrap.innerHTML = '';
+
+        var rows = Object.keys(aggregated.users).sort().map(function (userId) {
+          var items = aggregated.users[userId];
+          var s = flattenMetrics(items);
+
+          var actions = document.createElement('div');
+          actions.className = 'inline-actions';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = 'Open dashboard';
+          btn.addEventListener('click', function () {
+            showDetailDashboard('user', userId, items);
+          });
+          actions.appendChild(btn);
+
+          return [
+            userId,
+            String(s.calls),
+            fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0),
+            fmtMs(s.latencyAvg),
+            fmtPct(s.lossPct),
+            statusPill(avg([s.videoScore, s.audioScore])),
+            actions,
+          ];
+        });
+
+        wrap.appendChild(buildTable(
+          ['User', 'Calls', 'Video / Audio score', 'Latency', 'Packet loss', 'Status', 'User Dashboard'],
+          rows
+        ));
+      }
+
+      function renderMeetingsTable(aggregated) {
+        var wrap = document.getElementById('meetingsTableWrap');
+        wrap.innerHTML = '';
+
+        var rows = Object.keys(aggregated.meetings).sort().map(function (meetingId) {
+          var items = aggregated.meetings[meetingId];
+          var s = flattenMetrics(items);
+          var userCount = {};
+          items.forEach(function (i) { userCount[i.userId] = true; });
+
+          var actions = document.createElement('div');
+          actions.className = 'inline-actions';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn';
+          btn.textContent = 'Open dashboard';
+          btn.addEventListener('click', function () {
+            showDetailDashboard('meeting', meetingId, items);
+          });
+          actions.appendChild(btn);
+
+          return [
+            meetingId,
+            String(s.calls),
+            String(Object.keys(userCount).length),
+            fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0),
+            fmtMs(s.latencyAvg),
+            fmtPct(s.lossPct),
+            statusPill(avg([s.videoScore, s.audioScore])),
+            actions,
+          ];
+        });
+
+        wrap.appendChild(buildTable(
+          ['Meeting', 'Calls', 'Users', 'Video / Audio score', 'Latency', 'Packet loss', 'Status', 'Meeting Dashboard'],
+          rows
+        ));
+      }
+
+      function showDetailDashboard(type, id, items) {
+        var detail = document.getElementById('detailDashboard');
+        var main = document.getElementById('mainDashboard');
+        var s = flattenMetrics(items);
+        var trends = buildTrendSeries(items);
+        var relatedUsers = {};
+        var relatedMeetings = {};
+
+        items.forEach(function (it) {
+          relatedUsers[it.userId] = true;
+          relatedMeetings[it.meetingId] = true;
+        });
+
+        main.style.display = 'none';
+        detail.style.display = 'block';
+        detail.innerHTML = '';
+
+        var panel = document.createElement('div');
+        panel.className = 'panel';
+
+        var header = document.createElement('div');
+        header.className = 'header';
+
+        var titleWrap = document.createElement('div');
+        var title = document.createElement('h2');
+        title.className = 'section-title';
+        title.textContent = (type === 'user' ? 'User Dashboard: ' : 'Meeting Dashboard: ') + id;
+        var subtitle = document.createElement('div');
+        subtitle.className = 'sub';
+        subtitle.textContent = 'User experience focused metrics for selected ' + type + '.';
+        titleWrap.appendChild(title);
+        titleWrap.appendChild(subtitle);
+
+        header.appendChild(titleWrap);
+        panel.appendChild(header);
+
+        var navRow = document.createElement('div');
+        navRow.className = 'nav-row';
+
+        var backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'btn';
+        backBtn.textContent = 'Main Dashboard';
+        backBtn.addEventListener('click', function () {
+          detail.style.display = 'none';
+          main.style.display = 'block';
+        });
+        navRow.appendChild(backBtn);
+
+        if (type === 'user') {
+          Object.keys(relatedMeetings).sort().forEach(function (meetingId) {
+            var meetingBtn = document.createElement('button');
+            meetingBtn.type = 'button';
+            meetingBtn.className = 'btn ghost';
+            meetingBtn.textContent = 'Meeting: ' + meetingId;
+            meetingBtn.addEventListener('click', function () {
+              if (!lastAggregated || !lastAggregated.meetings[meetingId]) return;
+              showDetailDashboard('meeting', meetingId, lastAggregated.meetings[meetingId]);
+            });
+            navRow.appendChild(meetingBtn);
+          });
+        } else {
+          Object.keys(relatedUsers).sort().forEach(function (userId) {
+            var userBtn = document.createElement('button');
+            userBtn.type = 'button';
+            userBtn.className = 'btn ghost';
+            userBtn.textContent = 'User: ' + userId;
+            userBtn.addEventListener('click', function () {
+              if (!lastAggregated || !lastAggregated.users[userId]) return;
+              showDetailDashboard('user', userId, lastAggregated.users[userId]);
+            });
+            navRow.appendChild(userBtn);
+          });
+        }
+        panel.appendChild(navRow);
+
+        var kpis = document.createElement('div');
+        kpis.className = 'grid kpi';
+        kpis.appendChild(createCard('Calls', String(s.calls), 'Files grouped in this dashboard.'));
+        kpis.appendChild(createCard('Experience score', fmtNumber(avg([s.videoScore, s.audioScore]), 0) + '/100', 'Average of video and audio quality.', 'score ' + scoreClass(avg([s.videoScore, s.audioScore]))));
+        kpis.appendChild(createCard('Video / Audio score', fmtNumber(s.videoScore, 0) + ' / ' + fmtNumber(s.audioScore, 0), 'Quality indicators.'));
+        kpis.appendChild(createCard('Latency / Jitter', fmtMs(s.latencyAvg) + ' / ' + fmtMs(s.jitterAvg), 'Network smoothness indicators.'));
+        kpis.appendChild(createCard('Packet loss', fmtPct(s.lossPct), 'Lower is better.'));
+        kpis.appendChild(createCard('Bandwidth in / out', fmtKbps(s.bandwidthInKbps) + ' / ' + fmtKbps(s.bandwidthOutKbps), 'Estimated media throughput.'));
+        kpis.appendChild(createCard('Connection / ICE failures', s.connFailed + ' / ' + s.iceFailed, 'Failed state counts.'));
+        panel.appendChild(kpis);
+
+        var trendPanel = document.createElement('div');
+        trendPanel.className = 'card';
+        var trendTitle = document.createElement('h3');
+        trendTitle.textContent = 'Experience Trends Over Time';
+        trendPanel.appendChild(trendTitle);
+
+        var trendGrid = document.createElement('div');
+        trendGrid.className = 'trend-grid';
+
+        function createTrendBlock(titleText, idSuffix) {
+          var block = document.createElement('div');
+          block.className = 'trend-card';
+          var ttl = document.createElement('div');
+          ttl.className = 'trend-title';
+          ttl.textContent = titleText;
+          var canvas = document.createElement('canvas');
+          canvas.className = 'trend-canvas';
+          canvas.id = 'trend-' + type + '-' + idSuffix + '-' + Math.random().toString(36).slice(2, 8);
+          block.appendChild(ttl);
+          block.appendChild(canvas);
+          trendGrid.appendChild(block);
+          return canvas;
+        }
+
+        var latencyCanvas = createTrendBlock('Latency (ms)', 'latency');
+        var jitterCanvas = createTrendBlock('Jitter (ms)', 'jitter');
+        var lossCanvas = createTrendBlock('Packet Loss (%)', 'loss');
+
+        trendPanel.appendChild(trendGrid);
+        panel.appendChild(trendPanel);
+
+        var layout = document.createElement('div');
+        layout.className = 'detail-layout';
+
+        var qualityPanel = document.createElement('div');
+        qualityPanel.className = 'card';
+        var qualityTitle = document.createElement('h3');
+        qualityTitle.textContent = 'Quality Focus';
+        var qualityList = document.createElement('ul');
+        qualityList.innerHTML = '';
+        [
+          'Average video FPS: ' + fmtNumber(s.avgVideoFps, 1),
+          'Average video height: ' + (s.avgVideoHeight == null ? '—' : fmtNumber(s.avgVideoHeight, 0) + ' px'),
+          'Audio quality score: ' + fmtNumber(s.audioScore, 0) + '/100',
+          'Video quality score: ' + fmtNumber(s.videoScore, 0) + '/100'
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          qualityList.appendChild(li);
+        });
+        qualityPanel.appendChild(qualityTitle);
+        qualityPanel.appendChild(qualityList);
+
+        var networkPanel = document.createElement('div');
+        networkPanel.className = 'card';
+        var networkTitle = document.createElement('h3');
+        networkTitle.textContent = 'Network Focus';
+        var networkList = document.createElement('ul');
+        [
+          'Average RTT latency: ' + fmtMs(s.latencyAvg),
+          '95th percentile latency: ' + fmtMs(s.latencyP95),
+          'Average jitter: ' + fmtMs(s.jitterAvg),
+          'Average packet loss: ' + fmtPct(s.lossPct)
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          networkList.appendChild(li);
+        });
+        networkPanel.appendChild(networkTitle);
+        networkPanel.appendChild(networkList);
+
+        var webrtcPanel = document.createElement('div');
+        webrtcPanel.className = 'card';
+        var webrtcTitle = document.createElement('h3');
+        webrtcTitle.textContent = 'WebRTC Focus';
+        var webrtcList = document.createElement('ul');
+        [
+          'RTCPeerConnections created: ' + s.connCreated,
+          'Connected states observed: ' + s.connConnected,
+          'Connection failures: ' + s.connFailed,
+          'ICE failures: ' + s.iceFailed,
+          'ICE candidates local/remote: ' + s.iceLocal + ' / ' + s.iceRemote,
+          'Available bitrate in/out: ' + fmtKbps(s.availableInAvgKbps) + ' / ' + fmtKbps(s.availableOutAvgKbps)
+        ].forEach(function (line) {
+          var li = document.createElement('li');
+          li.textContent = line;
+          webrtcList.appendChild(li);
+        });
+        webrtcPanel.appendChild(webrtcTitle);
+        webrtcPanel.appendChild(webrtcList);
+
+        layout.appendChild(qualityPanel);
+        layout.appendChild(networkPanel);
+        layout.appendChild(webrtcPanel);
+        panel.appendChild(layout);
+
+        var sessionsPanel = document.createElement('div');
+        sessionsPanel.className = 'card';
+        var sessionsTitle = document.createElement('h3');
+        sessionsTitle.textContent = 'Included Calls';
+        sessionsPanel.appendChild(sessionsTitle);
+
+        var rows = items.map(function (i) {
+          return [
+            i.raw.fileName || 'unknown-file',
+            i.raw.participantName || '—',
+            i.raw.meetingCorrelationId || '—',
+            i.raw.sessionId || '—',
+            fmtSeconds(i.metrics.durationSec),
+            String(i.metrics.eventCount),
+            fmtNumber(i.metrics.videoScore, 0) + ' / ' + fmtNumber(i.metrics.audioScore, 0)
+          ];
+        });
+
+        sessionsPanel.appendChild(buildTable(
+          ['File', 'Participant', 'Meeting ID', 'Session', 'Duration', 'Events', 'Video / Audio score'],
+          rows
+        ));
+
+        panel.appendChild(sessionsPanel);
+        detail.appendChild(panel);
+
+        drawTrendChart(latencyCanvas, trends.latency, '#58a6ff', function (v) { return fmtNumber(v, 1); });
+        drawTrendChart(jitterCanvas, trends.jitter, '#d29922', function (v) { return fmtNumber(v, 1); });
+        drawTrendChart(lossCanvas, trends.loss, '#f85149', function (v) { return fmtNumber(v, 2); });
+      }
+
+      function readFiles(files) {
+        return Promise.all(Array.prototype.map.call(files, function (file) {
+          return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () {
+              try {
+                var parsed = JSON.parse(reader.result);
+                resolve(parseLogObject(parsed, file.name));
+              } catch (e) {
+                reject(new Error('Invalid JSON in ' + file.name + ': ' + e.message));
+              }
+            };
+            reader.onerror = function () {
+              reject(new Error('Failed reading file ' + file.name));
+            };
+            reader.readAsText(file);
+          });
+        }));
+      }
+
+      function render() {
+        var loadedCount = document.getElementById('loadedCount');
+        var lastUpdate = document.getElementById('lastUpdate');
+
+        loadedCount.textContent = loadedLogs.length + ' files loaded';
+
+        if (!loadedLogs.length) {
+          lastUpdate.textContent = 'No data loaded';
+          document.getElementById('summaryKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('qualityKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('networkKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('webrtcKPIs').innerHTML = '<div class="empty">Select JSON logs to start.</div>';
+          document.getElementById('usersTableWrap').innerHTML = '<div class="empty">No users yet.</div>';
+          document.getElementById('meetingsTableWrap').innerHTML = '<div class="empty">No meetings yet.</div>';
+          document.getElementById('detailDashboard').style.display = 'none';
+          document.getElementById('mainDashboard').style.display = 'block';
+          return;
+        }
+
+        lastUpdate.textContent = 'Updated: ' + new Date().toLocaleString();
+
+        var aggregated = aggregate(loadedLogs);
+        lastAggregated = aggregated;
+        renderMain(aggregated);
+      }
+
+      document.getElementById('fileInput').addEventListener('change', function () {
+        var files = this.files;
+        if (!files || !files.length) return;
+
+        readFiles(files)
+          .then(function (parsedLogs) {
+            loadedLogs = parsedLogs;
+            render();
+          })
+          .catch(function (err) {
+            alert(err.message);
+          })
+          .finally(function () {
+            document.getElementById('fileInput').value = '';
+          });
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', function () {
+        loadedLogs = [];
+        lastAggregated = null;
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

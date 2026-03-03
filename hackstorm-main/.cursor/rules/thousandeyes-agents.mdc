@@ -1,0 +1,12 @@
+---
+description: ThousandEyes "agents" means endpoint agents unless stated otherwise
+alwaysApply: true
+---
+
+# ThousandEyes Agents Default
+
+When the user refers to **agents** in the context of ThousandEyes (or the ThousandEyes MCP), interpret this as **endpoint agents only** unless they explicitly say otherwise (e.g. "cloud agents", "enterprise agents", "all agents", "cloud and enterprise agents").
+
+- Use the `list_endpoint_agents` tool when they ask to list, show, or work with "agents".
+- Do not include Cloud or Enterprise agents in results when they ask about "agents" without specifying type.
+- If they want Cloud/Enterprise agents, they will say so (e.g. "cloud agents", "enterprise agents", "all agents in ThousandEyes").

@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Endpoint Device Metrics Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --text: #e6edf3;
+      --muted: #9aa7b6;
+      --accent: #58a6ff;
+      --border: #2d3744;
+      --good: #3fb950;
+      --warn: #d29922;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 24px; }
+    .sub { margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .field select,
+    .field input,
+    .field button {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+    }
+    .field button { cursor: pointer; font-weight: 600; }
+    .field button:hover { border-color: var(--accent); }
+    #fileInput { display: none; }
+    .chip {
+      display: inline-block;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .stat-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(255,255,255,0.02);
+    }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .stat-value.good { color: var(--good); }
+    .stat-value.warn { color: var(--warn); }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 10px;
+    }
+    .metric-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(255,255,255,0.02);
+    }
+    .metric-name {
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-word;
+      margin-bottom: 8px;
+    }
+    .metric-values {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .kv { font-size: 11px; color: var(--muted); }
+    .kv b { display: block; color: var(--text); font-size: 13px; margin-top: 2px; }
+    .sparkline { width: 100%; height: 60px; border-radius: 6px; background: #121822; border: 1px solid var(--border); }
+    .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+    .report-table-wrap { overflow-x: auto; }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .report-table th,
+    .report-table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .report-table th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Endpoint Device Metrics Dashboard</h1>
+        <div class="sub">Select an agent and review all loaded device metric series.</div>
+      </div>
+      <span class="chip" id="statusChip">No data loaded</span>
+    </div>
+
+    <div class="toolbar panel">
+      <div class="field">
+        <label>Data Source</label>
+        <button id="loadSampleBtn" type="button">Load sample JSON</button>
+      </div>
+      <div class="field">
+        <label>Import JSON file</label>
+        <label for="fileInput" style="display:block; cursor:pointer;" class="field button-like">
+          <button type="button">Choose JSON file</button>
+        </label>
+        <input id="fileInput" type="file" accept="application/json,.json" />
+      </div>
+      <div class="field">
+        <label>Agent</label>
+        <select id="agentSelect"></select>
+      </div>
+      <div class="field">
+        <label>Filter metrics</label>
+        <input id="metricFilter" type="text" placeholder="e.g. LATENCY, CPU, HTTP" />
+      </div>
+    </div>
+
+    <div class="panel" id="agentPanel"></div>
+    <div class="panel">
+      <div class="stat-label" style="margin-bottom:8px;">Latest Wireless Report by SSID (UTC+1)</div>
+      <div id="ssidReport"></div>
+    </div>
+    <div class="panel">
+      <div class="stats" id="summaryStats"></div>
+    </div>
+    <div class="panel">
+      <div class="metrics-grid" id="metricsGrid"></div>
+      <div class="empty" id="emptyState" style="display:none;">No metrics match the current filter or selected agent.</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const samplePath = './endpoint-device-metrics-sample.json';
+      const agentSelect = document.getElementById('agentSelect');
+      const metricFilter = document.getElementById('metricFilter');
+      const fileInput = document.getElementById('fileInput');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const statusChip = document.getElementById('statusChip');
+      const summaryStats = document.getElementById('summaryStats');
+      const metricsGrid = document.getElementById('metricsGrid');
+      const emptyState = document.getElementById('emptyState');
+      const agentPanel = document.getElementById('agentPanel');
+      const ssidReport = document.getElementById('ssidReport');
+
+      const state = {
+        agents: [],
+        metricsByAgent: {},
+      };
+
+      function parseCsvRows(response) {
+        const csv = response && response.csv;
+        const namesMap = {};
+        const aggregateMaps = response && response.names && response.names.aggregatesMap;
+        if (aggregateMaps && typeof aggregateMaps === 'object') {
+          Object.keys(aggregateMaps).forEach((groupName) => {
+            const groupEntries = aggregateMaps[groupName] || {};
+            Object.keys(groupEntries).forEach((key) => {
+              namesMap[key] = groupEntries[key];
+            });
+          });
+        }
+        if (!csv) return [];
+        const lines = csv.split('\n').filter(Boolean);
+        if (lines.length < 2) return [];
+        return lines.slice(1).map((line) => {
+          const [r, n, g, v, m] = line.split(',');
+          return {
+            r: Number(r),
+            n: Number(n),
+            groupKey: g || '',
+            groupName: namesMap[g] || g || '',
+            v: v === '' || v == null ? null : Number(v),
+            m: m || null,
+          };
+        });
+      }
+
+      function summarize(rows) {
+        const values = rows.map((r) => r.v).filter((v) => Number.isFinite(v));
+        if (!values.length) return { samples: 0, min: null, max: null, avg: null, latest: null };
+        const sum = values.reduce((acc, v) => acc + v, 0);
+        return {
+          samples: values.length,
+          min: Math.min(...values),
+          max: Math.max(...values),
+          avg: sum / values.length,
+          latest: values[values.length - 1],
+          values,
+        };
+      }
+
+      function fmt(v) {
+        return Number.isFinite(v) ? v.toFixed(2) : '—';
+      }
+
+      function renderSparkline(canvas, values) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width = canvas.clientWidth * devicePixelRatio;
+        const h = canvas.height = canvas.clientHeight * devicePixelRatio;
+        ctx.clearRect(0, 0, w, h);
+        if (!values || values.length < 2) return;
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const span = max - min || 1;
+        ctx.strokeStyle = '#58a6ff';
+        ctx.lineWidth = 2 * devicePixelRatio;
+        ctx.beginPath();
+        values.forEach((v, i) => {
+          const x = (i / (values.length - 1)) * (w - 12 * devicePixelRatio) + 6 * devicePixelRatio;
+          const y = h - (((v - min) / span) * (h - 12 * devicePixelRatio) + 6 * devicePixelRatio);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      function renderAgentPanel(agent) {
+        if (!agent) {
+          agentPanel.innerHTML = '<div class="empty">No agent selected.</div>';
+          return;
+        }
+        agentPanel.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+            <div><span class="stat-label">Agent Name</span><div>${agent.name || '—'}</div></div>
+            <div><span class="stat-label">Agent ID</span><div>${agent.id || '—'}</div></div>
+            <div><span class="stat-label">Computer</span><div>${agent.computerName || '—'}</div></div>
+            <div><span class="stat-label">Location</span><div>${agent.locationName || '—'}</div></div>
+          </div>
+        `;
+      }
+
+      function renderSummary(metricEntries) {
+        const totalMetrics = metricEntries.length;
+        const withData = metricEntries.filter(([, rows]) => rows.some((r) => Number.isFinite(r.v))).length;
+        summaryStats.innerHTML = `
+          <div class="stat-card"><div class="stat-label">Loaded Metrics</div><div class="stat-value">${totalMetrics}</div></div>
+          <div class="stat-card"><div class="stat-label">Metrics With Data</div><div class="stat-value good">${withData}</div></div>
+          <div class="stat-card"><div class="stat-label">Metrics Empty</div><div class="stat-value warn">${totalMetrics - withData}</div></div>
+          <div class="stat-card"><div class="stat-label">Agent Count</div><div class="stat-value">${state.agents.length}</div></div>
+        `;
+      }
+
+      function formatUtcPlus1(tsSeconds) {
+        if (!Number.isFinite(tsSeconds)) return '—';
+        const d = new Date((tsSeconds + 3600) * 1000);
+        const pad = (x) => String(x).padStart(2, '0');
+        return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC+1`;
+      }
+
+      function renderSsidReport(metrics) {
+        const rssiRows = metrics.ENDPOINT_GATEWAY_WIRELESS_RSSI || [];
+        const qualityRows = metrics.ENDPOINT_GATEWAY_WIRELESS_SIGNAL_QUALITY || [];
+        const channelRows = metrics.ENDPOINT_GATEWAY_WIRELESS_CHANNEL_SWAP_EVENTS || [];
+        const speedRows = metrics.ENDPOINT_GATEWAY_COMBINED_TRANSMISSION_RATE || [];
+
+        const bySsid = {};
+        function upsert(rows, field) {
+          rows.forEach((row) => {
+            if (!Number.isFinite(row.v)) return;
+            const ssid = row.groupName || row.groupKey || 'Unknown';
+            if (!bySsid[ssid]) bySsid[ssid] = { ssid };
+            const prev = bySsid[ssid][field];
+            if (!prev || row.r > prev.ts) {
+              bySsid[ssid][field] = { ts: row.r, value: row.v };
+            }
+          });
+        }
+
+        upsert(rssiRows, 'rssi');
+        upsert(qualityRows, 'signal');
+        upsert(channelRows, 'channel');
+        upsert(speedRows, 'speed');
+
+        const rows = Object.values(bySsid)
+          .map((row) => {
+            const ts = Math.max(
+              row.rssi ? row.rssi.ts : 0,
+              row.signal ? row.signal.ts : 0,
+              row.channel ? row.channel.ts : 0,
+              row.speed ? row.speed.ts : 0
+            );
+            return {
+              ssid: row.ssid,
+              ts,
+              rssi: row.rssi ? row.rssi.value : null,
+              signal: row.signal ? row.signal.value : null,
+              channel: row.channel ? row.channel.value : null,
+              speed: row.speed ? row.speed.value : null,
+            };
+          })
+          .sort((a, b) => b.ts - a.ts);
+
+        if (!rows.length) {
+          ssidReport.innerHTML = '<div class="empty">No SSID wireless metrics found in loaded data.</div>';
+          return;
+        }
+
+        const htmlRows = rows.map((row) => `
+          <tr>
+            <td>${row.ssid}</td>
+            <td>${formatUtcPlus1(row.ts)}</td>
+            <td>${fmt(row.rssi)}</td>
+            <td>${fmt(row.signal)}</td>
+            <td>${fmt(row.channel)}</td>
+            <td>${fmt(row.speed)}</td>
+          </tr>
+        `).join('');
+
+        ssidReport.innerHTML = `
+          <div class="report-table-wrap">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>SSID</th>
+                  <th>Latest</th>
+                  <th>Wireless RSSI</th>
+                  <th>Signal Quality</th>
+                  <th>Channel (swap events)</th>
+                  <th>Link Speed</th>
+                </tr>
+              </thead>
+              <tbody>${htmlRows}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function renderMetrics() {
+        const agentId = agentSelect.value;
+        const query = (metricFilter.value || '').trim().toUpperCase();
+        const metrics = state.metricsByAgent[agentId] || {};
+        const entries = Object.entries(metrics).filter(([metricId]) => !query || metricId.includes(query));
+
+        renderSummary(Object.entries(metrics));
+        renderSsidReport(metrics);
+        metricsGrid.innerHTML = '';
+
+        if (!entries.length) {
+          emptyState.style.display = 'block';
+          return;
+        }
+        emptyState.style.display = 'none';
+
+        entries.sort((a, b) => a[0].localeCompare(b[0]));
+        entries.forEach(([metricId, rows]) => {
+          const s = summarize(rows);
+          const card = document.createElement('div');
+          card.className = 'metric-card';
+          card.innerHTML = `
+            <div class="metric-name">${metricId}</div>
+            <div class="metric-values">
+              <div class="kv">Latest<b>${fmt(s.latest)}</b></div>
+              <div class="kv">Avg<b>${fmt(s.avg)}</b></div>
+              <div class="kv">Min<b>${fmt(s.min)}</b></div>
+              <div class="kv">Max<b>${fmt(s.max)}</b></div>
+            </div>
+            <div class="kv">Samples: <b>${s.samples}</b></div>
+            <canvas class="sparkline"></canvas>
+          `;
+          metricsGrid.appendChild(card);
+          renderSparkline(card.querySelector('canvas'), s.values || []);
+        });
+      }
+
+      function rebuildAgentSelect() {
+        agentSelect.innerHTML = '';
+        state.agents.forEach((agent) => {
+          const option = document.createElement('option');
+          option.value = agent.id;
+          option.textContent = `${agent.name || agent.id} (${agent.id})`;
+          agentSelect.appendChild(option);
+        });
+      }
+
+      function loadData(payload) {
+        const agents = payload.agents || [];
+        const metricRecords = payload.metrics || [];
+
+        const metricsByAgent = {};
+        agents.forEach((agent) => {
+          metricsByAgent[agent.id] = {};
+        });
+
+        metricRecords.forEach((record) => {
+          const agentId = record.agentId;
+          const metricId = record.metricId;
+          if (!agentId || !metricId) return;
+          if (!metricsByAgent[agentId]) metricsByAgent[agentId] = {};
+          metricsByAgent[agentId][metricId] = parseCsvRows(record.response || {});
+        });
+
+        state.agents = agents;
+        state.metricsByAgent = metricsByAgent;
+
+        rebuildAgentSelect();
+        const current = state.agents[0] || null;
+        renderAgentPanel(current);
+        renderMetrics();
+        statusChip.textContent = `${state.agents.length} agent(s), ${metricRecords.length} metric set(s)`;
+      }
+
+      async function loadSample() {
+        const res = await fetch(samplePath);
+        const json = await res.json();
+        loadData(json);
+      }
+
+      loadSampleBtn.addEventListener('click', loadSample);
+
+      fileInput.addEventListener('change', async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const text = await file.text();
+        const json = JSON.parse(text);
+        loadData(json);
+      });
+
+      agentSelect.addEventListener('change', () => {
+        const agent = state.agents.find((a) => a.id === agentSelect.value);
+        renderAgentPanel(agent || null);
+        renderMetrics();
+      });
+
+      metricFilter.addEventListener('input', renderMetrics);
+
+      loadSample().catch(() => {
+        statusChip.textContent = 'Load sample failed. Import a JSON file.';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebRTC Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>WebRTC Monitor</h1>
+      <button id="refreshBtn" class="refresh-btn" title="Refresh metrics">↻</button>
+    </header>
+
+    <div id="emptyState" class="empty-state">
+      <p>No active WebRTC calls detected.</p>
+      <p class="hint">Start a video/audio call in any tab to see metrics.</p>
+    </div>
+
+    <div id="metricsContainer" class="metrics-container" style="display: none;">
+      <!-- Metrics will be dynamically inserted here -->
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

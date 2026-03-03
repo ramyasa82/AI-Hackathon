@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Endpoint Environment Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #111833;
+      --panel-2: #0f1730;
+      --text: #dce7ff;
+      --muted: #90a3c7;
+      --accent: #5da8ff;
+      --good: #37c99f;
+      --warn: #f4b942;
+      --bad: #ff6b6b;
+      --border: #253055;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #0a0f1f 0%, #0b1020 100%);
+      color: var(--text);
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 22px; }
+    h1 { margin: 0; font-size: 25px; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: #bed3ff; }
+    .sub { color: var(--muted); margin-top: 6px; font-size: 13px; }
+    .toolbar { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn:hover { border-color: var(--accent); }
+    #fileInput { display: none; }
+    .chip {
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+    .panel {
+      margin-top: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+    .kv {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    .v { margin-top: 6px; font-size: 18px; font-weight: 700; }
+    .vs { margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .grid-2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .trend-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .trend-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .trend-title { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .trend-canvas {
+      width: 100%;
+      height: 130px;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0c132a;
+    }
+    .good { color: var(--good); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    .empty { color: var(--muted); font-size: 13px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Endpoint Device & Network Environment</h1>
+    <div class="sub">Clear view of endpoint device health, local network, Wi‑Fi quality, and meeting-path performance from <span class="mono">my-data.json</span>.</div>
+
+    <div class="toolbar">
+      <label class="btn" for="fileInput">Load Different Endpoint JSON</label>
+      <input id="fileInput" type="file" accept=".json,application/json" />
+      <span class="chip" id="agentChip">Agent: —</span>
+      <span class="chip" id="windowChip">Window: —</span>
+      <span class="chip" id="resultsChip">Rounds: 0</span>
+    </div>
+
+    <div class="panel">
+      <h2>Environment Summary</h2>
+      <div id="summaryKPIs" class="kpi-grid"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Device & Interface</h2>
+      <div id="deviceGrid" class="grid-2"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Network & DNS Context</h2>
+      <div id="networkTable"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Wi‑Fi Environment</h2>
+      <div id="wifiTable"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Time Trends</h2>
+      <div id="trendGrid" class="trend-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const ui = {
+        fileInput: document.getElementById('fileInput'),
+        agentChip: document.getElementById('agentChip'),
+        windowChip: document.getElementById('windowChip'),
+        resultsChip: document.getElementById('resultsChip'),
+        summaryKPIs: document.getElementById('summaryKPIs'),
+        deviceGrid: document.getElementById('deviceGrid'),
+        networkTable: document.getElementById('networkTable'),
+        wifiTable: document.getElementById('wifiTable'),
+        trendGrid: document.getElementById('trendGrid')
+      };
+      let currentDataPath = './my-data.json';
+
+      function fmtNumber(v, d = 2) {
+        if (v == null || Number.isNaN(v)) return '—';
+        return Number(v).toFixed(d);
+      }
+
+      function fmtPct(v, d = 1) { return v == null || Number.isNaN(v) ? '—' : `${fmtNumber(v, d)}%`; }
+      function fmtMs(v, d = 1) { return v == null || Number.isNaN(v) ? '—' : `${fmtNumber(v, d)} ms`; }
+      function fmtMbps(v) {
+        if (v == null || Number.isNaN(v)) return '—';
+        return `${fmtNumber(v / 1000, 1)} Mbps`;
+      }
+      function fmtGB(v) {
+        if (v == null || Number.isNaN(v)) return '—';
+        return `${fmtNumber(v / (1024 ** 3), 1)} GB`;
+      }
+
+      function qualityClass(q) {
+        const s = String(q || '').toLowerCase();
+        if (s.includes('great') || s.includes('good')) return 'good';
+        if (s.includes('poor') || s.includes('bad')) return 'bad';
+        return 'warn';
+      }
+
+      function avg(arr) {
+        const vals = arr.filter(v => v != null && !Number.isNaN(v));
+        if (!vals.length) return null;
+        return vals.reduce((a, b) => a + b, 0) / vals.length;
+      }
+
+      function min(arr) {
+        const vals = arr.filter(v => v != null && !Number.isNaN(v));
+        return vals.length ? Math.min(...vals) : null;
+      }
+
+      function max(arr) {
+        const vals = arr.filter(v => v != null && !Number.isNaN(v));
+        return vals.length ? Math.max(...vals) : null;
+      }
+
+      function pickPrimaryAgent(data) {
+        const a = Array.isArray(data.endpointAgents) ? data.endpointAgents[0] : null;
+        return a || null;
+      }
+
+      function flattenResults(data) {
+        const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+        const out = [];
+        metrics.forEach(test => {
+          const results = Array.isArray(test.results) ? test.results : [];
+          results.forEach(r => {
+            out.push({
+              testId: test.testId,
+              testName: test.testName,
+              roundId: r.roundId,
+              startTimeMs: r.systemMetrics && r.systemMetrics.startTimeMs,
+              avgLatency: r.avgLatency,
+              jitter: r.jitter,
+              loss: r.loss,
+              score: r.score && r.score.applicationScore,
+              quality: r.score && r.score.quality,
+              cpuMeanPct: r.systemMetrics && r.systemMetrics.cpuUtilization ? (r.systemMetrics.cpuUtilization.mean * 100) : null,
+              memUsedBytesMean: r.systemMetrics && r.systemMetrics.physicalMemoryUsedBytes ? r.systemMetrics.physicalMemoryUsedBytes.mean : null,
+              memTotalBytes: r.systemMetrics && r.systemMetrics.physicalMemoryTotalBytes,
+              wifi: r.networkProfile && r.networkProfile.wirelessProfile ? r.networkProfile.wirelessProfile : null,
+              networkProfile: r.networkProfile || null,
+              serverIp: r.serverIp || null,
+              protocol: r.protocol || null,
+              application: r.application || null
+            });
+          });
+        });
+        out.sort((a, b) => (a.startTimeMs || 0) - (b.startTimeMs || 0));
+        return out;
+      }
+
+      function createKpi(label, value, sub, cls = '') {
+        const div = document.createElement('div');
+        div.className = 'kv';
+        div.innerHTML = `<div class="k">${label}</div><div class="v ${cls}">${value}</div><div class="vs">${sub || ''}</div>`;
+        return div;
+      }
+
+      function createTable(headers, rows) {
+        if (!rows.length) {
+          const e = document.createElement('div');
+          e.className = 'empty';
+          e.textContent = 'No data available.';
+          return e;
+        }
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const trh = document.createElement('tr');
+        headers.forEach(h => {
+          const th = document.createElement('th');
+          th.textContent = h;
+          trh.appendChild(th);
+        });
+        thead.appendChild(trh);
+        table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        rows.forEach(r => {
+          const tr = document.createElement('tr');
+          r.forEach(c => {
+            const td = document.createElement('td');
+            td.textContent = c == null ? '—' : String(c);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        return table;
+      }
+
+      function drawTrend(canvas, points, color, formatter) {
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(280, canvas.clientWidth || 280);
+        const height = Math.max(130, canvas.clientHeight || 130);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const valid = points.filter(p => p && p.t != null && p.v != null && !Number.isNaN(p.v));
+        if (!valid.length) {
+          ctx.fillStyle = '#90a3c7';
+          ctx.font = '12px sans-serif';
+          ctx.fillText('No trend data', 10, 20);
+          return;
+        }
+
+        const minT = valid[0].t;
+        const maxT = valid[valid.length - 1].t === minT ? minT + 1 : valid[valid.length - 1].t;
+        const minV = Math.min(...valid.map(p => p.v));
+        const maxV = Math.max(...valid.map(p => p.v)) === minV ? minV + 1 : Math.max(...valid.map(p => p.v));
+
+        const pad = { t: 10, r: 10, b: 22, l: 42 };
+        const w = width - pad.l - pad.r;
+        const h = height - pad.t - pad.b;
+
+        const x = t => pad.l + ((t - minT) / (maxT - minT)) * w;
+        const y = v => pad.t + (1 - (v - minV) / (maxV - minV)) * h;
+
+        ctx.strokeStyle = '#253055';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, pad.t);
+        ctx.lineTo(pad.l, pad.t + h);
+        ctx.lineTo(pad.l + w, pad.t + h);
+        ctx.stroke();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        valid.forEach((p, i) => {
+          const px = x(p.t);
+          const py = y(p.v);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = '#90a3c7';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(formatter(maxV), pad.l - 4, pad.t + 8);
+        ctx.fillText(formatter(minV), pad.l - 4, pad.t + h);
+      }
+
+      function trendCard(title, points, color, formatter) {
+        const card = document.createElement('div');
+        card.className = 'trend-card';
+        const t = document.createElement('div');
+        t.className = 'trend-title';
+        t.textContent = title;
+        const c = document.createElement('canvas');
+        c.className = 'trend-canvas';
+        card.appendChild(t);
+        card.appendChild(c);
+        drawTrend(c, points, color, formatter);
+        return card;
+      }
+
+      function render(data) {
+        const agent = pickPrimaryAgent(data);
+        const results = flattenResults(data);
+
+        const query = data.query || {};
+        ui.agentChip.textContent = `Agent: ${agent && agent.device ? agent.device.name : '—'}`;
+        ui.windowChip.textContent = `Window: ${query.window || 'custom'}`;
+        ui.resultsChip.textContent = `Rounds: ${results.length}`;
+
+        const avgLatency = avg(results.map(r => r.avgLatency));
+        const avgJitter = avg(results.map(r => r.jitter));
+        const avgLoss = avg(results.map(r => r.loss));
+        const avgScore = avg(results.map(r => r.score));
+        const avgCpu = avg(results.map(r => r.cpuMeanPct));
+        const avgMemPct = avg(results.map(r => {
+          if (!r.memUsedBytesMean || !r.memTotalBytes) return null;
+          return (r.memUsedBytesMean / r.memTotalBytes) * 100;
+        }));
+
+        ui.summaryKPIs.innerHTML = '';
+        ui.summaryKPIs.appendChild(createKpi('Application Score', fmtNumber(avgScore, 1), 'Average across rounds', avgScore >= 85 ? 'good' : avgScore >= 60 ? 'warn' : 'bad'));
+        ui.summaryKPIs.appendChild(createKpi('Latency', fmtMs(avgLatency, 1), `min ${fmtMs(min(results.map(r => r.avgLatency)),1)} • max ${fmtMs(max(results.map(r => r.avgLatency)),1)}`));
+        ui.summaryKPIs.appendChild(createKpi('Jitter', fmtMs(avgJitter, 1), `min ${fmtMs(min(results.map(r => r.jitter)),1)} • max ${fmtMs(max(results.map(r => r.jitter)),1)}`));
+        ui.summaryKPIs.appendChild(createKpi('Packet Loss', fmtPct(avgLoss, 2), 'Average loss across rounds', avgLoss <= 1 ? 'good' : avgLoss <= 3 ? 'warn' : 'bad'));
+        ui.summaryKPIs.appendChild(createKpi('CPU Utilization', fmtPct(avgCpu, 1), 'Average system CPU during tests'));
+        ui.summaryKPIs.appendChild(createKpi('Memory Utilization', fmtPct(avgMemPct, 1), 'Average physical memory used'));
+
+        ui.deviceGrid.innerHTML = '';
+        const device = agent && agent.device ? agent.device : {};
+        const localNetwork = agent && agent.localNetwork ? agent.localNetwork : {};
+        const iface = localNetwork.networkInterfaceProfiles && localNetwork.networkInterfaceProfiles[0] ? localNetwork.networkInterfaceProfiles[0] : {};
+        const addr = iface.addressProfiles && iface.addressProfiles[0] ? iface.addressProfiles[0] : {};
+
+        const left = document.createElement('div');
+        left.className = 'kv';
+        left.innerHTML = `
+          <div class="k">Device</div>
+          <div class="v">${device.name || '—'}</div>
+          <div class="vs">${device.manufacturer || '—'} • ${device.model || '—'} • ${device.platform || '—'}</div>
+          <div class="vs">OS: ${device.osVersion || '—'}</div>
+          <div class="vs">Agent version: ${device.version || '—'}</div>
+          <div class="vs">Last seen: ${device.lastSeen ? new Date(device.lastSeen).toLocaleString() : '—'}</div>
+        `;
+
+        const right = document.createElement('div');
+        right.className = 'kv';
+        right.innerHTML = `
+          <div class="k">Interface</div>
+          <div class="v">${iface.interfaceName || '—'} (${iface.hardwareType || '—'})</div>
+          <div class="vs">Local IP: ${addr.ipAddress || query.localIp || '—'}/${addr.prefixLength == null ? '—' : addr.prefixLength}</div>
+          <div class="vs">Gateway: ${addr.gateway || '—'}</div>
+          <div class="vs">Public IP: ${device.publicIP || '—'}</div>
+          <div class="vs">Location: ${device.location && device.location.locationName ? device.location.locationName : '—'}</div>
+        `;
+
+        ui.deviceGrid.appendChild(left);
+        ui.deviceGrid.appendChild(right);
+
+        const netRows = [];
+        const firstProfile = results.find(r => r.networkProfile && r.networkProfile.interfaceName);
+        const profile = firstProfile ? firstProfile.networkProfile : null;
+        if (profile) {
+          netRows.push(['Interface', profile.interfaceName || '—']);
+          netRows.push(['Hardware Type', profile.hardwareType || '—']);
+          netRows.push(['IP Address', profile.ipAddress || '—']);
+          netRows.push(['Subnet Mask', profile.subnetMask || '—']);
+          netRows.push(['Gateway', profile.gateway || '—']);
+          netRows.push(['Public IP', profile.publicIpAddress || '—']);
+          netRows.push(['Local Prefix', profile.localPrefix || '—']);
+          netRows.push(['Public IP Range', profile.publicIpRange || '—']);
+          netRows.push(['DNS Servers', Array.isArray(profile.dnsServers) ? profile.dnsServers.join(', ') : '—']);
+        }
+        ui.networkTable.innerHTML = '';
+        ui.networkTable.appendChild(createTable(['Property', 'Value'], netRows));
+
+        const wifiRows = [];
+        const wifiSource = Array.isArray(agent && agent.wifi) ? agent.wifi : [];
+        if (wifiSource.length) {
+          wifiSource.forEach(w => {
+            wifiRows.push([
+              w.interfaceName || '—',
+              w.ssid || '—',
+              w.bssid || '—',
+              w.channel == null ? '—' : w.channel,
+              w.rssi == null ? '—' : `${w.rssi} dBm`,
+              w.phyMode || '—'
+            ]);
+          });
+        } else {
+          const fromResults = results.map(r => r.wifi).filter(Boolean);
+          fromResults.forEach(w => {
+            wifiRows.push([
+              profile && profile.interfaceName ? profile.interfaceName : '—',
+              w.ssid || '—',
+              w.bssid || '—',
+              w.channel == null ? '—' : w.channel,
+              w.rssi == null ? '—' : `${w.rssi} dBm`,
+              w.phyMode || '—'
+            ]);
+          });
+        }
+        ui.wifiTable.innerHTML = '';
+        ui.wifiTable.appendChild(createTable(['Interface', 'SSID', 'BSSID', 'Channel', 'RSSI', 'PHY'], wifiRows));
+
+        const points = results.map(r => ({ t: r.startTimeMs, ...r }));
+        const trendDefs = [
+          ['Application Score', points.map(p => ({ t: p.t, v: p.score })), '#37c99f', v => fmtNumber(v,1)],
+          ['Latency (ms)', points.map(p => ({ t: p.t, v: p.avgLatency })), '#5da8ff', v => fmtNumber(v,1)],
+          ['Jitter (ms)', points.map(p => ({ t: p.t, v: p.jitter })), '#f4b942', v => fmtNumber(v,1)],
+          ['Packet Loss (%)', points.map(p => ({ t: p.t, v: p.loss })), '#ff6b6b', v => fmtNumber(v,2)],
+          ['CPU Utilization (%)', points.map(p => ({ t: p.t, v: p.cpuMeanPct })), '#a78bfa', v => fmtNumber(v,1)],
+          ['Memory Used (GB)', points.map(p => ({ t: p.t, v: p.memUsedBytesMean != null ? p.memUsedBytesMean / (1024 ** 3) : null })), '#22d3ee', v => fmtNumber(v,1)],
+          ['Wi‑Fi RSSI (dBm)', points.map(p => ({ t: p.t, v: p.wifi ? p.wifi.rssi : null })), '#f97316', v => fmtNumber(v,1)],
+          ['Wi‑Fi Quality (%)', points.map(p => ({ t: p.t, v: p.wifi ? p.wifi.quality : null })), '#10b981', v => fmtNumber(v,1)],
+          ['Wi‑Fi Tx Rate (Mbps)', points.map(p => ({ t: p.t, v: p.wifi ? p.wifi.txRate : null })), '#84cc16', v => fmtNumber(v,1)]
+        ];
+
+        ui.trendGrid.innerHTML = '';
+        trendDefs.forEach(def => {
+          ui.trendGrid.appendChild(trendCard(def[0], def[1], def[2], def[3]));
+        });
+      }
+
+      function requestedFilePath() {
+        const params = new URLSearchParams(window.location.search || '');
+        const file = params.get('file');
+        if (!file) return null;
+        const normalized = String(file).trim();
+        if (!normalized || normalized.includes('..')) return null;
+        return normalized;
+      }
+
+      function loadDefault() {
+        const requested = requestedFilePath();
+        currentDataPath = requested || './my-data.json';
+        fetch(currentDataPath, { cache: 'no-store' })
+          .then(r => {
+            if (!r.ok) throw new Error(`Could not load ${currentDataPath}`);
+            return r.json();
+          })
+          .then(render)
+          .catch(err => {
+            ui.summaryKPIs.innerHTML = `<div class="empty">${err.message}. Use 'Load Different Endpoint JSON'.</div>`;
+          });
+      }
+
+      ui.fileInput.addEventListener('change', function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const data = JSON.parse(reader.result);
+            render(data);
+          } catch (e) {
+            alert('Invalid JSON: ' + e.message);
+          }
+        };
+        reader.readAsText(file);
+        this.value = '';
+      });
+
+      window.addEventListener('resize', function () {
+        const file = currentDataPath;
+        fetch(file, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => d && render(d));
+      });
+
+      loadDefault();
+    })();
+  </script>
+</body>
+</html>

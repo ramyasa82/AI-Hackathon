@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meeting Endpoint Correlation Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #111833;
+      --panel-2: #0f1730;
+      --text: #dce7ff;
+      --muted: #90a3c7;
+      --accent: #5da8ff;
+      --ok: #37c99f;
+      --border: #253055;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #0a0f1f 0%, #0b1020 100%);
+      color: var(--text);
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .sub { color: var(--muted); margin-bottom: 20px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .kv { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .v { margin-top: 6px; font-size: 16px; font-weight: 600; }
+    .section-title { margin: 0 0 10px; font-size: 15px; color: #bdd1ff; }
+    .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .name { font-weight: 600; margin-bottom: 8px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+    .stats .kv { padding: 8px; }
+    .stats .v { font-size: 13px; margin-top: 4px; }
+    canvas { width: 100%; height: 78px; display: block; border-radius: 8px; background: #0c132a; }
+    .empty { color: var(--muted); font-size: 13px; }
+    .pill { display: inline-block; background: rgba(93,168,255,.15); color: #b8d6ff; border: 1px solid rgba(93,168,255,.4); border-radius: 999px; padding: 3px 8px; font-size: 12px; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Meeting Endpoint Correlation Dashboard</h1>
+    <div class="sub">Correlates WebRTC local IP from the meeting log with ThousandEyes endpoint metrics.</div>
+
+    <div class="panel" id="summary"></div>
+
+    <div class="panel">
+      <h2 class="section-title">Device Metrics</h2>
+      <div id="deviceCards" class="cards"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="section-title">Network Metrics</h2>
+      <div id="networkCards" class="cards"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="section-title">Wi-Fi Metrics</h2>
+      <div id="wifiCards" class="cards"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadData() {
+      const response = await fetch('./meeting-endpoint-correlation-data.json');
+      if (!response.ok) throw new Error('Failed to load meeting-endpoint-correlation-data.json');
+      return response.json();
+    }
+
+    function parseCsv(csv) {
+      const lines = (csv || '').trim().split('\n').filter(Boolean);
+      if (lines.length <= 1) return [];
+      return lines.slice(1).map(line => {
+        const [r, n, v] = line.split(',');
+        const value = v === '' || typeof v === 'undefined' ? null : Number(v);
+        return {
+          t: Number(r),
+          n: Number(n),
+          v: Number.isFinite(value) ? value : null
+        };
+      });
+    }
+
+    function toIso(sec) {
+      if (!Number.isFinite(sec)) return '—';
+      return new Date(sec * 1000).toISOString();
+    }
+
+    function fmt(value, unit) {
+      if (!Number.isFinite(value)) return '—';
+      const compact = Math.abs(value) >= 1000 && unit === 'bps'
+        ? (value / 1000).toFixed(1) + ' kbps'
+        : value.toFixed(unit === '%' || unit === 'dBm' || unit === 'ms' ? 1 : 2) + (unit ? ` ${unit}` : '');
+      return compact;
+    }
+
+    function summarize(points, meetingStart, meetingEnd) {
+      const vals = points.filter(p => Number.isFinite(p.v)).map(p => p.v);
+      const inMeeting = points.filter(p => p.t >= meetingStart && p.t <= meetingEnd && Number.isFinite(p.v));
+      const inMeetingVals = inMeeting.map(p => p.v);
+      const arr = inMeetingVals.length ? inMeetingVals : vals;
+      if (!arr.length) return null;
+      return {
+        latest: arr[arr.length - 1],
+        avg: arr.reduce((a,b) => a+b, 0) / arr.length,
+        min: Math.min(...arr),
+        max: Math.max(...arr),
+        samples: arr.length,
+        source: inMeetingVals.length ? 'meeting window' : 'nearest query window'
+      };
+    }
+
+    function drawSparkline(canvas, points, meetingStart, meetingEnd) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * devicePixelRatio;
+      canvas.height = h * devicePixelRatio;
+      ctx.scale(devicePixelRatio, devicePixelRatio);
+      ctx.clearRect(0, 0, w, h);
+
+      const valid = points.filter(p => Number.isFinite(p.v));
+      if (!valid.length) {
+        ctx.fillStyle = '#90a3c7';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('No data', 8, 18);
+        return;
+      }
+
+      const minV = Math.min(...valid.map(p => p.v));
+      const maxV = Math.max(...valid.map(p => p.v));
+      const minT = Math.min(...valid.map(p => p.t));
+      const maxT = Math.max(...valid.map(p => p.t));
+      const x = t => maxT === minT ? w/2 : ((t - minT) / (maxT - minT)) * (w - 16) + 8;
+      const y = v => maxV === minV ? h/2 : h - (((v - minV) / (maxV - minV)) * (h - 16) + 8);
+
+      const msx = Math.max(8, Math.min(w - 8, x(meetingStart)));
+      const mex = Math.max(8, Math.min(w - 8, x(meetingEnd)));
+      ctx.fillStyle = 'rgba(55,201,159,.12)';
+      ctx.fillRect(Math.min(msx, mex), 4, Math.abs(mex - msx), h - 8);
+
+      ctx.beginPath();
+      let started = false;
+      for (const p of valid) {
+        const px = x(p.t), py = y(p.v);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#5da8ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function metricCard(metric, meetingStart, meetingEnd) {
+      const points = parseCsv(metric.csv);
+      const stats = summarize(points, meetingStart, meetingEnd);
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      if (!stats) {
+        card.innerHTML = `<div class="name">${metric.displayName}</div><div class="empty">No datapoints returned for this metric in the selected window.</div>`;
+        return card;
+      }
+
+      card.innerHTML = `
+        <div class="name">${metric.displayName}</div>
+        <div><span class="pill">${metric.id}</span><span class="pill">${stats.source}</span></div>
+        <div class="stats">
+          <div class="kv"><div class="k">Latest</div><div class="v">${fmt(stats.latest, metric.unit)}</div></div>
+          <div class="kv"><div class="k">Average</div><div class="v">${fmt(stats.avg, metric.unit)}</div></div>
+          <div class="kv"><div class="k">Min</div><div class="v">${fmt(stats.min, metric.unit)}</div></div>
+          <div class="kv"><div class="k">Max</div><div class="v">${fmt(stats.max, metric.unit)}</div></div>
+        </div>
+        <canvas></canvas>
+      `;
+      drawSparkline(card.querySelector('canvas'), points, meetingStart, meetingEnd);
+      return card;
+    }
+
+    function renderSummary(data) {
+      const c = data.correlation;
+      document.getElementById('summary').innerHTML = `
+        <h2 class="section-title">Correlation Summary</h2>
+        <div class="grid">
+          <div class="kv"><div class="k">Participant</div><div class="v">${c.participantName}</div></div>
+          <div class="kv"><div class="k">Local IP from WebRTC</div><div class="v">${c.localIpFromWebRtcLog}</div></div>
+          <div class="kv"><div class="k">Endpoint Agent</div><div class="v">${c.endpointAgent.name}</div></div>
+          <div class="kv"><div class="k">Agent Public IP</div><div class="v">${c.endpointAgent.publicIP}</div></div>
+          <div class="kv"><div class="k">Meeting Start (UTC)</div><div class="v">${c.meetingStart}</div></div>
+          <div class="kv"><div class="k">Meeting End (UTC)</div><div class="v">${c.meetingEnd}</div></div>
+          <div class="kv"><div class="k">Query Window Start</div><div class="v">${data.queryWindow.start}</div></div>
+          <div class="kv"><div class="k">Query Window End</div><div class="v">${data.queryWindow.end}</div></div>
+        </div>
+        <div class="sub" style="margin-top:10px">${c.note}</div>
+      `;
+    }
+
+    function renderMetrics(data) {
+      const meetingStart = Date.parse(data.correlation.meetingStart) / 1000;
+      const meetingEnd = Date.parse(data.correlation.meetingEnd) / 1000;
+      const byCategory = {
+        device: document.getElementById('deviceCards'),
+        network: document.getElementById('networkCards'),
+        wifi: document.getElementById('wifiCards')
+      };
+
+      data.metrics.forEach(metric => {
+        const host = byCategory[metric.category];
+        if (host) host.appendChild(metricCard(metric, meetingStart, meetingEnd));
+      });
+    }
+
+    loadData().then(data => {
+      renderSummary(data);
+      renderMetrics(data);
+    }).catch(err => {
+      document.body.innerHTML = `<pre style="padding:16px;color:#ff8a8a">${err.message}</pre>`;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+{
+  "sessionSummary": {
+    "pcId": "yht4xtt3r",
+    "startTime": "2026-03-03T15:08:29.582Z",
+    "endTime": "2026-03-03T15:08:54.588Z",
+    "totalDurationMs": 25006,
+    "finalState": "connected",
+    "audioCodec": "audio/opus",
+    "videoCodec": "video/H264",
+    "usedRelay": true
+  },
+  "events": [
+    {
+      "type": "call_state_change",
+      "timestamp": "2026-03-03T15:08:29.582Z",
+      "pcId": "yht4xtt3r",
+      "newState": "new"
+    },
+    {
+      "type": "codec_change",
+      "timestamp": "2026-03-03T15:08:29.648Z",
+      "pcId": "yht4xtt3r",
+      "mediaType": "audio",
+      "direction": "outbound",
+      "newCodec": "opus/48000/2"
+    },
+    {
+      "type": "codec_change",
+      "timestamp": "2026-03-03T15:08:29.648Z",
+      "pcId": "yht4xtt3r",
+      "mediaType": "video",
+      "direction": "outbound",
+      "newCodec": "h264/90000"
+    },
+    {
+      "type": "screen_share_started",
+      "timestamp": "2026-03-03T15:08:30.380Z",
+      "pcId": "yht4xtt3r"
+    },
+    {
+      "type": "call_state_change",
+      "timestamp": "2026-03-03T15:08:30.391Z",
+      "pcId": "yht4xtt3r",
+      "previousState": "new",
+      "newState": "connecting"
+    },
+    {
+      "type": "call_state_change",
+      "timestamp": "2026-03-03T15:08:30.624Z",
+      "pcId": "yht4xtt3r",
+      "previousState": "connecting",
+      "newState": "connected"
+    },
+    {
+      "type": "codec_change",
+      "timestamp": "2026-03-03T15:08:34.587Z",
+      "pcId": "yht4xtt3r",
+      "mediaType": "audio",
+      "direction": "outbound",
+      "previousCodec": "opus/48000/2",
+      "newCodec": "audio/opus"
+    },
+    {
+      "type": "codec_change",
+      "timestamp": "2026-03-03T15:08:34.587Z",
+      "pcId": "yht4xtt3r",
+      "mediaType": "video",
+      "direction": "outbound",
+      "previousCodec": "h264/90000",
+      "newCodec": "video/H264"
+    },
+    {
+      "type": "audio_unmuted",
+      "timestamp": "2026-03-03T15:08:48.516Z",
+      "pcId": "yht4xtt3r"
+    },
+    {
+      "type": "video_on",
+      "timestamp": "2026-03-03T15:08:48.879Z",
+      "pcId": "yht4xtt3r"
+    }
+  ],
+  "qualityTimeline": [
+    {
+      "timestamp": "2026-03-03T15:08:34.588Z",
+      "rtt": 48,
+      "packetLoss": null,
+      "bitrateIn": 84608,
+      "bitrateOut": 125056
+    },
+    {
+      "timestamp": "2026-03-03T15:08:34.588Z",
+      "rtt": 24,
+      "packetLoss": null,
+      "bitrateIn": 84608,
+      "bitrateOut": 125056
+    },
+    {
+      "timestamp": "2026-03-03T15:08:39.588Z",
+      "rtt": 48,
+      "packetLoss": null,
+      "bitrateIn": 86848,
+      "bitrateOut": 164480
+    },
+    {
+      "timestamp": "2026-03-03T15:08:39.588Z",
+      "rtt": 33,
+      "packetLoss": null,
+      "bitrateIn": 86848,
+      "bitrateOut": 164480
+    },
+    {
+      "timestamp": "2026-03-03T15:08:44.586Z",
+      "rtt": 67,
+      "packetLoss": null,
+      "bitrateIn": 89088,
+      "bitrateOut": 202112
+    },
+    {
+      "timestamp": "2026-03-03T15:08:44.586Z",
+      "rtt": 67,
+      "packetLoss": null,
+      "bitrateIn": 89088,
+      "bitrateOut": 202112
+    },
+    {
+      "timestamp": "2026-03-03T15:08:49.587Z",
+      "rtt": 48,
+      "packetLoss": null,
+      "bitrateIn": 5899824,
+      "bitrateOut": 5559024
+    }
+  ]
+}

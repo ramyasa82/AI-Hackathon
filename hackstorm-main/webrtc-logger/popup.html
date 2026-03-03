@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>WebRTC Logger</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 320px;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 13px;
+      margin: 0;
+      padding: 12px;
+      color: #1a1a1a;
+      background: #f8f9fa;
+    }
+    h1 {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      color: #111;
+    }
+    .url {
+      font-size: 11px;
+      color: #666;
+      word-break: break-all;
+      margin-bottom: 12px;
+      max-height: 36px;
+      overflow: hidden;
+    }
+    .count {
+      font-weight: 500;
+      color: #0d6efd;
+      margin-bottom: 12px;
+    }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #e9ecef; }
+    button.primary {
+      background: #0d6efd;
+      color: #fff;
+      border-color: #0d6efd;
+    }
+    button.primary:hover { background: #0b5ed7; }
+    button.danger { color: #dc3545; }
+    button.danger:hover { background: #fff5f5; }
+    .label { display: block; font-size: 12px; margin-bottom: 4px; color: #333; }
+    input[type="text"] {
+      width: 100%;
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .hint { font-size: 11px; color: #666; margin: 0 0 10px; }
+    .status { font-size: 11px; color: #666; margin-top: 8px; }
+    .error { color: #dc3545; }
+  </style>
+</head>
+<body>
+  <h1>WebRTC Conversation Logger</h1>
+  <div class="url" id="url">—</div>
+  <div class="count" id="count">0 events</div>
+  <label class="label" for="participantName">Participant name (optional)</label>
+  <input type="text" id="participantName" placeholder="e.g. Alice" maxlength="80" />
+  <p class="hint">Used in filename and in the log for multi-user viewer.</p>
+  <label class="label" for="meetingId">Meeting / correlation ID (optional)</label>
+  <input type="text" id="meetingId" placeholder="e.g. Standup 2026-03-02" maxlength="200" />
+  <p class="hint">Same ID for all participants so logs can be correlated.</p>
+  <button type="button" class="primary" id="download">Download log file</button>
+  <button type="button" id="clear">Clear log</button>
+  <div class="status" id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
